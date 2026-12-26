@@ -1,0 +1,24 @@
+{
+  "id": "./",
+  "name": "Kauha recipes",
+  "short_name": "Kauha",
+  "description": "High-protein recipes, your own cookbook and a shopping list.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F1F5F7",
+  "theme_color": "#F1F5F7",
+  "categories": ["food", "lifestyle"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "share_target": { "action": "./", "method": "GET", "enctype": "application/x-www-form-urlencoded", "params": { "title": "title", "text": "text", "url": "url" } },
+  "shortcuts": [
+    { "name": "Shopping list", "url": "./#/list", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Import a recipe", "url": "./#/import", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "name": "kauha",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "start": "npm run build && node tools/serve.mjs",
+    "test": "node --test tests/unit.test.mjs",
+    "test:phone": "npm run build && node tests/phone.mjs"
+  },
+  "devDependencies": { "playwright": "^1.63.0" }
+}
