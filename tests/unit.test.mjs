@@ -7,7 +7,11 @@ import { display, convertTemperatures } from '../docs/src/lib/units.js';
 import { parseIngredientLine as line, parseRecipeText, parseNumber } from '../docs/src/lib/parse.js';
 import { addItem, addRecipe, toggle, editItem } from '../docs/src/lib/shopping.js';
 import { suggestDiets, ingredient, estimateNutrition } from '../docs/src/lib/recipe.js';
-import { checkLink, importFromLink, importFromCaption } from '../docs/src/importer.js';
+import { checkLink, importFromLink, importFromCaption, youtubeId } from '../docs/src/importer.js';
+import { addPrice, cheapest, cost, isOld, recipeCost, storeTotals } from '../docs/src/lib/prices.js';
+import { joinWrapped } from '../docs/src/lib/ocr.js';
+import { minutes } from '../docs/src/lib/web-recipe.js';
+import server, { findRecipe, isPublic, robotsCheck } from '../server/worker.js';
 import en from '../docs/src/i18n/en.js';
 
 const find = (q, f = {}, sort) => searchRecipes(SAMPLES, q, { ...emptyFilters(), ...f }, sort).results;
@@ -84,15 +88,22 @@ test('ingredient lines', () => {
   assert.deepEqual(q('Salt to taste'), [null, 'pcs', 'Salt', 'to taste', 'salt']);
   assert.deepEqual(q('2 eggs'), [2, 'pcs', 'eggs', '', 'egg']);
   assert.deepEqual(q('3 large tomatoes'), [3, 'pcs', 'large tomatoes', '', 'tomato']);
-  assert.equal(line('2 tbsp peanut butter').catalogueId, null);
-  assert.equal(line('1 dl gluten free oats').catalogueId, null);
-  assert.equal(line('200 g cream cheese').catalogueId, null);
-  assert.equal(line('1 l chicken stock').catalogueId, null);
+  const id = (s) => line(s).catalogueId;
+  assert.deepEqual(['2 tbsp peanut butter', '200 g cream cheese', '1 l chicken stock', '1 tbsp rice vinegar', '2 tsp garlic powder', '1 cup buttermilk'].map(id), ['peanut-butter', 'cream-cheese', 'chicken-stock', 'vinegar', 'garlic-powder', 'buttermilk']);
+  for (const s of ['1 dl gluten free oats', '1 tbsp almond butter', '2 dl vegaaninen juusto', '100 g goat cheese']) assert.equal(id(s), null, s);
+  assert.deepEqual(['400 g perunaa', '2 sipulia', '3 valkosipulinkynttä', '2 dl riisiä', '500 g jauhelihaa', '1 prk tomaattimurskaa', '2 rkl öljyä', '1 tl suolaa', '4 porkkanaa', '400 g lohta', '200 g kanan rintafileetä'].map(id).slice(0, 10), ['potato', 'onion', 'garlic', 'basmati-rice', 'mixed-mince', 'crushed-tomatoes', 'rapeseed-oil', 'salt', 'carrot', 'salmon']);
+  assert.deepEqual(q('28 oz. can crushed tomatoes'), [28, 'oz', 'crushed tomatoes', '', 'crushed-tomatoes']);
+  assert.equal(q('3 valkosipulinkynttä')[1], 'clove');
+  assert.deepEqual(q('1 (15-ounce) can black beans, drained'), [15, 'oz', 'black beans', 'drained', 'black-beans']);
+  assert.deepEqual(q('Juice of 1 lemon'), [1, 'pcs', 'lemon', 'juice', 'lemon']); assert.deepEqual(q('ripaus suolaa').slice(0, 2), [1, 'pinch']); assert.equal(q('1 head of broccoli')[2], 'broccoli');
+  assert.equal(id('3 cups cooked white rice'), 'rice-cooked'); assert.equal(id('2 cups cooked quinoa'), null);
   assert.equal(line('2 dl coconut milk').catalogueId, 'coconut-milk');
   assert.equal(parseNumber('abc'), null); assert.equal(parseNumber('1/0'), null);
 });
 test('diets are never guessed when an ingredient is unknown', () => {
   assert.equal(suggestDiets([ingredient({ name: 'tofu' }), ingredient({ name: 'mystery sauce' })]), null);
+  assert.ok(!suggestDiets([ingredient({ name: 'cream' })]).includes('lactose-free'));
+  assert.ok(suggestDiets([ingredient({ name: 'lactose-free cooking cream' })]).includes('lactose-free'));
   assert.ok(!suggestDiets([ingredient({ name: 'rye bread' })]).includes('gluten-free'));
 });
 test('caption with headings', () => {
@@ -130,11 +141,11 @@ test('links', async () => {
   for (const [u, p] of [['https://www.tiktok.com/@a/video/12', 'tiktok'], ['https://vm.tiktok.com/ZM1/', 'tiktok'], ['Look! https://www.instagram.com/reel/Ab_1/?x=1', 'instagram'], ['https://youtube.com/shorts/abc-1', 'youtube'], ['https://youtu.be/abc', 'youtube'], ['https://www.example.com/recipes/pie', 'website'], ['example.com/pie', 'website']]) assert.equal(checkLink(u).platform, p, u);
   for (const [u, r] of [['', 'empty'], ['hello world', 'notLink'], ['javascript:alert(1)', 'notLink'], ['https://www.tiktok.com/@a', 'notVideo'], ['https://instagram.com/someone', 'notVideo']]) assert.equal(checkLink(u).reason, r, u);
   assert.equal(checkLink('https://nottiktok.com/x').platform, 'website');
-  for (const u of ['https://www.tiktok.com/@a/video/12', 'https://www.instagram.com/reel/Ab', 'https://youtube.com/shorts/abc', 'https://www.example.com/pie']) {
-    const d = await importFromLink(u, { delay: 0 });
-    assert.ok(d.source.demo && d.source.url === u && d.title && d.creator.name.startsWith('Demo') && d.ingredients.length > 5 && d.steps.length >= 5 && d.servings && d.timeMinutes);
-    assert.equal(d.nutrition.counted, d.nutrition.total, d.title); assert.ok(d.nutrition.calories > 300 && d.nutrition.calories < 900, `${d.title} ${d.nutrition.calories}`);
-  }
+  assert.equal(youtubeId('https://youtube.com/shorts/a1-B?x=1'), 'a1-B'); assert.equal(youtubeId('https://youtu.be/abc?si=1'), 'abc'); assert.equal(checkLink('https://youtube.com/@someone').reason, 'notVideo');
+  const tt = await importFromLink('https://www.tiktok.com/@testcook/video/12');
+  assert.ok(tt.needsText); assert.equal(tt.known.creator, '@testcook');
+  const r = importFromCaption('Some video\n2 eggs\n100 g tofu', 'https://youtu.be/abc', { title: 'Egg tofu', creator: 'Test Cook' });
+  assert.deepEqual([r.title, r.creator.name, r.source.platform], ['Egg tofu', 'Test Cook', 'youtube']);
 });
 test('shopping list', () => {
   const add = (l, s) => addItem(l, line(s));
@@ -154,4 +165,42 @@ test('shopping list', () => {
 test('nutrition estimate reports what it could not count', () => {
   const e = estimateNutrition([line('200 g chicken breast'), line('1 dl mystery sauce')], 2);
   assert.deepEqual([e.calories, e.protein, e.counted, e.total], [106, 23, 1, 2]);
+});
+test('Finnish recipe text', () => {
+  const r = parseRecipeText('Helppo lohikeitto\n4 annosta\nAinekset:\n400 g lohta\n6 perunaa\n1 sipuli\n2 dl kermaa\nValmistusohje:\n1. Keitä perunat.\n2. Lisää lohi.');
+  assert.equal(r.servings, 4); assert.deepEqual(r.ingredients.map((i) => i.catalogueId), ['salmon', 'potato', 'onion', 'cream']); assert.equal(r.steps.length, 2);
+});
+test('wrapped screenshot lines are joined', () => {
+  assert.equal(joinWrapped('2. Fry the prawns and the peas until they are\nhot all the way through.\n3. Serve.'), '2. Fry the prawns and the peas until they are hot all the way through.\n3. Serve.');
+  assert.equal(joinWrapped('200 g tofu\nsalt'), '200 g tofu\nsalt');
+  assert.equal(minutes('PT1H30M'), 90); assert.equal(minutes('PT45M'), 45); assert.equal(minutes(''), null);
+});
+test('prices', () => {
+  const item = (s) => ({ ...line(s), recipes: [] });
+  const potato = item('1.3 kg potatoes'), onion = item('2 onions');
+  let p = addPrice([], potato, { chain: 'lidl', store: '', price: 1.99, amount: 1, unit: 'kg' });
+  p = addPrice(p, potato, { chain: 'k', store: 'K-Market', price: 2.2, amount: 2, unit: 'kg' });
+  assert.ok(Math.abs(cost(potato, p[0]).buy - 3.98) < 1e-9); assert.equal(cheapest(p, potato).p.chain, 'k');
+  p = addPrice(p, potato, { chain: 'k', store: 'K-Market', price: 5, amount: 2, unit: 'kg' }); assert.equal(p.length, 2); assert.equal(cheapest(p, potato).p.chain, 'lidl');
+  p = addPrice(p, onion, { chain: 'lidl', store: '', price: 1.5, amount: 1, unit: 'kg' }); // pieces against weight
+  assert.equal(cost(onion, p.at(-1)).buy, 1.5); assert.ok(Math.abs(cost(onion, p.at(-1)).used - 0.33) < 0.001);
+  assert.equal(cost(item('2 cans dragon beans'), { price: 1, amount: 400, unit: 'g' }), null);
+  const totals = storeTotals(p, [potato, onion, item('1 l milk')]); assert.deepEqual([totals[0].chain, totals[0].count, totals[0].of], ['lidl', 2, 3]); assert.ok(Math.abs(totals[0].total - 5.48) < 1e-9);
+  assert.ok(isOld({ date: '2026-01-01' })); assert.ok(!isOld({ date: new Date().toISOString() }));
+  const c = recipeCost(p, { servings: 2, ingredients: [potato, onion, item('salt')] }); assert.deepEqual([c.count, c.of], [2, 2]); assert.ok(Math.abs(c.perServing - (1.3 * 1.99 + 0.33) / 2) < 0.01);
+});
+test('import server: only recipe data, only the app, only public pages', async () => {
+  for (const u of ['http://localhost/', 'http://127.0.0.1/', 'http://[::1]/', 'http://169.254.169.254/x', 'https://a.internal/', 'ftp://a.fi/', 'https://a.fi:8080/', 'https://u:p@a.fi/']) assert.ok(!isPublic(new URL(u)), u);
+  assert.ok(isPublic(new URL('https://www.example.fi/resepti')));
+  const robots = 'User-agent: *\nDisallow: /haku\nAllow: /haku/ok$\n\nUser-agent: Other\nDisallow: /';
+  assert.ok(robotsCheck(robots, '/resepti')); assert.ok(!robotsCheck(robots, '/haku?x')); assert.ok(robotsCheck(robots, '/haku/ok')); assert.ok(robotsCheck('User-agent: *\nDisallow:', '/a')); assert.ok(!robotsCheck('User-agent: *\nDisallow: /*?q=', '/a?q=1'));
+  const page = '<script type="application/ld+json">{broken</script><script type="application/ld+json">{"@graph":[{"@type":"WebPage"},{"@type":["Recipe"],"name":"Test"}]}</script>';
+  assert.equal(findRecipe(page).name, 'Test'); assert.equal(findRecipe('<p>no</p>'), null);
+  const real = globalThis.fetch;
+  globalThis.fetch = async (u) => (u.endsWith('robots.txt') ? new Response('User-agent: *\nDisallow: /private') : u.includes('hop') ? new Response(null, { status: 302, headers: { location: 'http://127.0.0.1/' } }) : new Response(page, { headers: { 'content-type': 'text/html' } }));
+  const ask = async (u, origin = 'https://mutlr.github.io') => (await server.fetch(new Request(`https://w.dev/?url=${encodeURIComponent(u)}`, { headers: { origin } })));
+  try {
+    const ok = await ask('https://site.fi/r'); assert.equal(ok.status, 200); assert.equal(ok.headers.get('access-control-allow-origin'), 'https://mutlr.github.io'); assert.equal((await ok.json()).recipe.name, 'Test');
+    assert.equal((await ask('https://site.fi/r', 'https://evil.example')).status, 403); assert.equal((await ask('https://site.fi/private/x')).status, 403); assert.equal((await ask('http://127.0.0.1/')).status, 400); assert.equal((await ask('https://site.fi/hop')).status, 502);
+  } finally { globalThis.fetch = real; }
 });

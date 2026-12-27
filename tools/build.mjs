@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 const app = new URL('../docs/', import.meta.url);
-const files = readdirSync(app, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && f.name !== 'sw.js' && f.name !== 'LICENSE.txt' && !f.name.startsWith('.'))
+const files = readdirSync(app, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && f.name !== 'sw.js' && !f.parentPath.includes('/vendor') && f.name !== 'LICENSE.txt' && !f.name.startsWith('.'))
   .map((f) => `${f.parentPath}/${f.name}`.replace(/\/+/g, '/').slice(app.pathname.length)).sort();
 const template = readFileSync(new URL('sw.template.js', import.meta.url), 'utf8');
 const hash = createHash('sha256').update(template);

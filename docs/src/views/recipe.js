@@ -3,12 +3,13 @@ import { icon } from '../lib/icons.js';
 import { recipeArt } from '../lib/art.js';
 import { t, ingredientNames } from '../i18n/index.js';
 import { display, convertTemperatures } from '../lib/units.js';
+import { recipeCost } from '../lib/prices.js';
 import { addRecipe } from '../lib/shopping.js';
 import { safeUrl } from '../lib/recipe.js';
 import * as store from '../store.js';
 import { library } from './discover.js';
 import { go, back, listChanged } from '../nav.js';
-import { $, set, badge, empty, quantity, toast } from '../ui.js';
+import { $, set, badge, empty, euros, quantity, toast } from '../ui.js';
 
 export function mount(root, id) {
   let r = store.getSaved(id) ?? library().find((x) => x.id === id);
@@ -21,6 +22,7 @@ export function mount(root, id) {
   let servings = r.servings;
   const n = r.nutrition;
   const url = safeUrl(r.source.url);
+  const price = recipeCost(store.prices(), r);
   const fact = (key, v, unit) => html`<div class="${key}"><dt>${t(`recipe.${key}`)}</dt><dd>${v ?? '–'}${v != null && unit && html`<small> ${unit}</small>`}</dd></div>`;
   const tags = [...(r.cuisine !== 'other' ? [t(`cuisine.${r.cuisine}`)] : []), ...r.mealTypes.map((m) => t(`meal.${m}`)), ...r.diets.map((d) => t(`diet.${d}`))];
 
@@ -39,7 +41,7 @@ export function mount(root, id) {
       <section><h2>${t('recipe.ingredients')}</h2>
         <div class="tools"><div class="stepper"><button type="button" class="icon-btn" id="less" aria-label="${t('recipe.fewer')}">${icon('minus')}</button><output id="serv"></output><button type="button" class="icon-btn" id="more" aria-label="${t('recipe.more')}">${icon('plus')}</button></div>
         <div class="segment" role="group" aria-label="${t('recipe.units')}"><button type="button" data-sys="metric">${t('recipe.metric')}</button><button type="button" data-sys="us">${t('recipe.us')}</button></div></div>
-        <ul class="ings" id="ings"></ul></section>
+        <ul class="ings" id="ings"></ul>${price.count > 0 && html`<p class="cost"><strong>${t('price.recipe', { price: euros(price.perServing) })}</strong><small>${t('price.recipeCovers', { n: price.count, of: price.of })}${price.old && html`, ${t('price.recipeOld')}`}</small></p>`}</section>
       <section><h2>${t('recipe.steps')}</h2><ol class="steps" id="steps"></ol></section>
     </div>
     <div class="dock"><button type="button" class="btn primary wide" id="add" ${r.ingredients.length ? '' : html`disabled`}>${icon('list')}${t('recipe.add')}</button></div>`);

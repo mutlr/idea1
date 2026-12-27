@@ -1,5 +1,5 @@
 /** Turn pasted recipe text into structured data. Runs on the device, no AI. */
-import { parseUnit } from './units.js';
+import { parseUnit, UNITS } from './units.js';
 import { ingredient, estimateNutrition, suggestDiets, makeRecipe, CUISINES, MEAL_TYPES } from './recipe.js';
 import { matchIngredient } from '../data/ingredients.js';
 
@@ -23,6 +23,8 @@ const BULLET = /^\s*(?:[-–—•*·▪◦‣✅✔👉➡▢□☐]\uFE0F?\s*)
 export function parseIngredientLine(line) {
   let s = line.replace(BULLET, '').replace(/\s+/g, ' ').trim();
   let amount = null, unit = 'pcs', note = '';
+  s = s.replace(/^((?:juice|zest)(?: (?:and|&) (?:juice|zest))?) of\s+/i, (_, w) => { note = w.toLowerCase(); return ''; });
+  s = s.replace(/^(pinch|ripaus)\s/i, '1 $1 ');
   const m = s.match(new RegExp(`^(?:about |approx\\.? |ca\\.? )?(${NUM})(?:\\s*(?:-|–|to)\\s*(${NUM}))?\\s*(?:x\\s+)?`, 'i'));
   if (m) {
     amount = parseNumber(m[2]) ?? parseNumber(m[1]); // a range buys the larger amount
@@ -39,9 +41,10 @@ export function parseIngredientLine(line) {
     unit = u; s = s.slice(w[0].length).trim().replace(/^of\s+/i, '');
     return true;
   };
-  if (amount != null) takeUnit();
+  if (amount != null) s = s.replace(/^(?:heads?|stalks?|ribs?)\s+(?:of\s+)?/i, '');
+  if (amount != null && takeUnit() && UNITS[unit].family === 'mass') s = s.replace(/^(?:cans?|tins?|packs?|packages?|jars?|pkg)\.?\s+(?:of\s+)?/i, '');
   // A weight in brackets is more exact than "1 can".
-  const weight = s.match(new RegExp(`\\(\\s*(${NUM})\\s*(g|kg|ml|dl|l|oz|lb)\\b[^)]*\\)`, 'i'));
+  const weight = s.match(new RegExp(`\\(\\s*(${NUM})[\\s-]*(g|kg|ml|dl|l|oz|lb|ounces?|pounds?|grams?)\\b[^)]*\\)`, 'i'));
   if (weight && amount != null) {
     s = s.replace(weight[0], ' ').trim();
     if (unit === 'pcs') takeUnit();
@@ -55,12 +58,16 @@ export function parseIngredientLine(line) {
   // "2 garlic cloves" -> 2 cloves of garlic
   const tail = name.match(/^(.+?)\s+(cloves?|slices?)$/i);
   if (tail && unit === 'pcs' && amount != null) { name = tail[1]; unit = parseUnit(tail[2]); }
-  if (unit === 'pcs' && amount != null && /^garlic$/i.test(name)) unit = 'clove';
+  if (unit === 'pcs' && amount != null && /^(garlic|valkosipulin ?kyn(si|ttä))$/i.test(name)) unit = 'clove';
   return ingredient({ name, amount, unit, note });
 }
 
-const HEAD_ING = /^(?:the\s+)?(?:ingredients?|ainekset|you(?:'|’)?ll need|you will need|what you need)\b[^:\n]{0,30}?(?::|$)/iu;
-const HEAD_STEP = /^(?:method|steps?|instructions?|directions?|preparation|how to(?: make(?: it)?)?|ohjeet?|valmistus)\s*(?::|$)/iu;
+const MEAL_WORDS = { breakfast: 'breakfast|brunch|aamiai\\w+|aamupala', lunch: 'lunch|lounas', dinner: 'dinner|supper|main course|main dish|entree|päivällinen|pääruoka|päiväruoka', snack: 'snack|appetizer|välipala', dessert: 'dessert|jälkiruoka|baking' };
+export const findMeals = (text) => MEAL_TYPES.filter((t) => new RegExp(`(?<!\\p{L})(?:${MEAL_WORDS[t]})s?(?!\\p{L})`, 'iu').test(text));
+export const findCuisine = (text) => CUISINES.find((c) => c !== 'other' && text.toLowerCase().includes(c.replace('-', ' '))) ?? 'other';
+
+const HEAD_ING = /^(?:the\s+)?(?:ingredients?|ainekset|you(?:'|’)?ll need|you will need|what you need|tarvitset|raaka-aineet)(?![\p{L}])[^:\n]{0,30}?(?::|$)/iu;
+const HEAD_STEP = /^(?:method|steps?|instructions?|directions?|preparation|how to(?: make(?: it)?)?|(?:valmistus)?ohje(?:et)?|valmistus|näin teet|tee näin)\s*(?::|$)/iu;
 const HEAD_OTHER = /^(?:nutrition|macros?|per serving|notes?|tips?)\b/i;
 const STEP_VERB = /^(?:add|bake|beat|blend|boil|bring|brown|chop|combine|cook|cover|cut|drain|dice|divide|fold|fry|garnish|grate|grill|heat|leave|let|marinate|mash|melt|mix|place|pour|preheat|put|reduce|rinse|roast|season|serve|shape|simmer|slice|spread|sprinkle|stir|taste|then|thread|toast|top|toss|transfer|turn|warm|whisk)\b/i;
 
@@ -74,7 +81,7 @@ export function parseRecipeText(text) {
     carbs: grab(/(\d+(?:[.,]\d+)?)\s*g\s*(?:of\s+)?carb(?:s|ohydrates?)?\b/i) ?? grab(/carb(?:s|ohydrates?)?\s*:\s*(\d+)/i),
     fat: grab(/(\d+(?:[.,]\d+)?)\s*g\s*(?:of\s+)?fat\b/i) ?? grab(/\bfat\s*:\s*(\d+)/i),
   };
-  const servings = grab(/(?:serves|servings?\s*:|makes|portions?\s*:)\s*(\d+)/i) ?? grab(/(\d+)\s*(?:servings|portions|annosta)\b/i);
+  const servings = grab(/(?:serves|servings?\s*:|makes|portions?\s*:)\s*(\d+)/i) ?? grab(/(\d+)\s*(?:servings|portions|annosta)(?!\p{L})/iu);
   const hours = grab(/(\d+(?:[.,]\d+)?)\s*(?:h|hrs?|hours?)\b/i);
   const labelled = raw.match(/(?:total(?: time)?|time|ready in|takes)\s*:?\s*(?:(\d+)\s*(?:h|hrs?|hours?)\s*)?(?:(\d+)\s*min)?/i);
   let time = labelled && (labelled[1] || labelled[2]) ? (+labelled[1] || 0) * 60 + (+labelled[2] || 0) : null;
@@ -98,7 +105,7 @@ export function parseRecipeText(text) {
       ings.push(...splitList(inline[0])); if (inline[1]) steps.push(...splitSteps(inline[1])); } continue; }
     if ((m = bare.match(HEAD_STEP))) { mode = 'step'; const rest = bare.slice(m[0].length).trim(); if (rest) steps.push(...splitSteps(rest)); continue; }
     if (HEAD_OTHER.test(bare)) { mode = mode ? 'other' : null; continue; }
-    if (meta(bare)) continue;
+    if (meta(bare) || /^\d+\s*(?:servings?|portions?|annosta)$/i.test(bare)) continue;
     if (/^\d+\s*(?:kcal|calories|cal)\b/i.test(bare) || /^\d+\s*g\s*(?:protein|carbs?|fat)\b(?!\s+powder)/i.test(bare)) continue;
     if (!title && mode == null) { title = bare.replace(/\s*(#[\p{L}\p{N}_]+\s*)+$/u, '').replace(/\s*@[\w.]+/g, '').trim(); continue; }
     if (mode === 'ing') { if (!/:$/.test(bare)) ings.push(bare); continue; }
@@ -121,12 +128,10 @@ export function parseRecipeText(text) {
   const n = servings && servings <= 50 ? Math.round(servings) : 2;
   const est = estimateNutrition(ingredients, n);
   const stated = macros.calories != null || macros.protein != null;
-  const lower = raw.toLowerCase();
   return makeRecipe({
     title: title.slice(0, 120), creator: { name: by || (handle ? `@${handle}` : ''), handle: handle ? `@${handle}` : '' },
     source: { type: 'caption' }, servings: n, timeMinutes: time, ingredients, steps,
-    cuisine: CUISINES.find((c) => c !== 'other' && lower.includes(c.replace('-', ' '))) ?? 'other',
-    mealTypes: MEAL_TYPES.filter((t) => new RegExp(`\\b${t}s?\\b`).test(lower)),
+    cuisine: findCuisine(raw), mealTypes: findMeals(raw),
     diets: suggestDiets(ingredients) ?? [],
     nutrition: stated
       ? { calories: macros.calories ?? est.calories, protein: macros.protein ?? est.protein, carbs: macros.carbs ?? est.carbs, fat: macros.fat ?? est.fat, estimated: false }

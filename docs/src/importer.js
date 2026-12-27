@@ -1,21 +1,21 @@
 /**
- * IMPORTER: the one module to replace when real imports arrive.
+ * IMPORTER: everything that turns a link or text into a recipe draft. Replace parts here, not in the views.
  *
- * Contract used by the app:
- *   checkLink(text)            -> { ok, url, platform } or { ok: false, reason }
- *   importFromLink(url)        -> Promise<Recipe draft>, throws if it fails
- *   importFromCaption(text, url) -> Recipe draft
- *   IS_DEMO                    -> true shows the "Demo" labels
+ *   checkLink(text)                       -> { ok, url, platform } or { ok: false, reason }
+ *   importFromLink(url, settings)         -> { recipe } when it could be read, or
+ *                                            { needsText: true, known, reason } when the user must add the text
+ *   importFromCaption(text, url, known)   -> recipe draft
  *
- * TODAY importFromLink IS SIMULATED. It never opens the link: it returns one of the
- * samples below. A real version should call your own server, which can read the
- * video or page, and return a draft built with makeRecipe(). Then set IS_DEMO to false.
- * importFromCaption is real: it reads the pasted text on the device.
+ * What is read, with public interfaces only and nothing to pay:
+ *   Recipe websites  WordPress sites, through their public REST API. Other sites need the small
+ *                    import server in /server, because browsers may not read other sites' pages.
+ *   YouTube          Title and channel. The description too, once the user has added a free API key.
+ *   TikTok           The creator's handle, from the link. TikTok's own link lookup has no caption.
+ *   Instagram        Nothing. Its link lookup returns a player only.
  */
 import { parseRecipeText } from './lib/parse.js';
+import { findSchema, fromArticle, fromSchema, fromWprm, plain, schemaFromDocument } from './lib/web-recipe.js';
 import { safeUrl } from './lib/recipe.js';
-
-export const IS_DEMO = true;
 
 const on = (host, ...domains) => domains.some((d) => host === d || host.endsWith(`.${d}`));
 
@@ -31,106 +31,101 @@ export function checkLink(text) {
     return video ? { ok: true, url, platform: 'tiktok' } : { ok: false, reason: 'notVideo' };
   }
   if (on(host, 'instagram.com')) return /\/(reels?|p|share)\/[\w-]+/.test(pathname) ? { ok: true, url, platform: 'instagram' } : { ok: false, reason: 'notVideo' };
-  if (on(host, 'youtube.com', 'youtu.be')) {
-    const video = host.endsWith('youtu.be') ? pathname.length > 1 : /\/shorts\/[\w-]+/.test(pathname) || new URL(url).searchParams.has('v');
-    return video ? { ok: true, url, platform: 'youtube' } : { ok: false, reason: 'notVideo' };
-  }
+  if (on(host, 'youtube.com', 'youtu.be')) return youtubeId(url) ? { ok: true, url, platform: 'youtube' } : { ok: false, reason: 'notVideo' };
   return { ok: true, url, platform: 'website' };
 }
-
-/** Original sample captions by fictional creators, one per platform. */
-const DEMO = {
-  tiktok: { cuisine: 'korean', mealTypes: ['dinner'], colour: 'lingon', text: `Sticky gochujang chicken traybake
-by Demo Kitchen
-Serves 4
-Total time 40 min
-Ingredients:
-700 g chicken thigh
-3 tbsp gochujang
-2 tbsp soy sauce
-1 tbsp honey
-3 garlic cloves
-1 broccoli
-2 carrots
-300 g basmati rice
-2 spring onions
-Method:
-1. Heat the oven to 220 °C and line a tray with baking paper.
-2. Stir the gochujang, soy sauce, honey and grated garlic together, then coat the chicken in it.
-3. Spread the chicken and sliced carrots on the tray and roast for 15 minutes.
-4. Add the broccoli florets, turn everything over and roast for 12 minutes more.
-5. Cook the rice meanwhile. Serve with sliced spring onion on top.` },
-  instagram: { cuisine: 'mediterranean', mealTypes: ['lunch', 'dinner'], colour: 'cloudberry', text: `Crispy halloumi and chickpea tray
-by Demo Greens
-Serves 3
-Total time 30 min
-Ingredients:
-200 g halloumi
-2 cans (230 g) chickpeas
-2 bell peppers
-250 g cherry tomatoes
-1 red onion
-1 tbsp olive oil
-2 tsp smoked paprika
-200 g Greek yogurt
-1 lemon
-Method:
-1. Heat the oven to 225 °C.
-2. Dry the chickpeas well, then toss them with the oil, paprika, sliced peppers, onion and tomatoes.
-3. Roast for 15 minutes.
-4. Lay cubes of halloumi on top and roast for 10 minutes until golden.
-5. Mix lemon juice into the yogurt and spoon it over before serving.` },
-  youtube: { cuisine: 'american', mealTypes: ['dinner'], colour: 'spruce', text: `Burger bowl with pickle-style cucumber
-by Demo Grill
-Serves 2
-Total time 20 min
-Ingredients:
-350 g lean beef mince
-400 g potatoes
-1/2 cucumber
-150 g cherry tomatoes
-1 romaine lettuce
-100 g cottage cheese
-1 tbsp mustard
-1/2 red onion
-Method:
-1. Dice the potatoes small and cook them in the microwave for 6 minutes, then brown them in a hot pan.
-2. Fry the mince over high heat, pressing it flat so the edges crisp. Season it well.
-3. Slice the cucumber thinly, salt it and leave it for 5 minutes.
-4. Blend the cottage cheese and mustard into a smooth sauce.
-5. Build the bowls on shredded lettuce and pour the sauce over.` },
-  website: { cuisine: 'finnish', mealTypes: ['lunch', 'dinner'], colour: 'sky', text: `Creamy salmon soup with extra fish
-by Demo Cookbook
-Serves 4
-Total time 35 min
-Ingredients:
-600 g salmon fillet
-700 g potatoes
-2 carrots
-1 onion
-8 dl water
-1 vegetable stock cube
-2 dl cooking cream
-1 pack fresh dill
-Method:
-1. Dice the potatoes, carrots and onion.
-2. Simmer them in the water with the stock cube for 15 minutes.
-3. Stir in the cream and add the salmon in large cubes.
-4. Leave the pan on low heat for 6 minutes without stirring, so the fish stays whole.
-5. Finish with plenty of chopped dill.` },
-};
-
-export async function importFromLink(url, { delay = 1200 } = {}) {
-  const link = checkLink(url);
-  if (!link.ok) throw new Error(link.reason);
-  await new Promise((r) => setTimeout(r, delay));
-  const { text, ...known } = DEMO[link.platform];
-  const r = parseRecipeText(text);
-  return { ...r, ...known, source: { type: 'import', platform: link.platform, url: link.url, demo: true } };
+export function youtubeId(url) {
+  const u = new URL(url);
+  const id = on(u.hostname, 'youtu.be') ? u.pathname.slice(1).split('/')[0] : u.pathname.match(/\/(?:shorts|live|embed)\/([\w-]+)/)?.[1] ?? u.searchParams.get('v');
+  return id && /^[\w-]{3,}$/.test(id) ? id : null;
 }
 
-export function importFromCaption(text, linkText = '') {
+async function getJson(url, timeout = 12000) {
+  try {
+    const res = await fetch(url, { credentials: 'omit', signal: AbortSignal.timeout(timeout) });
+    return res.ok && /json/.test(res.headers.get('content-type') ?? '') ? await res.json() : null;
+  } catch { return null; }
+}
+
+async function fromWordPress(url) {
+  const { origin, pathname, searchParams, hostname } = new URL(url);
+  const parts = pathname.split('/').filter(Boolean).map((p) => { try { return decodeURIComponent(p); } catch { return p; } });
+  const slug = parts.at(-1)?.replace(/\.html?$/, '');
+  const id = searchParams.get('p');
+  if (!slug && !id) return null;
+  const query = `${id ? `include=${encodeURIComponent(id)}` : `slug=${encodeURIComponent(slug)}`}&_embed=author`;
+  // Some blogs live in a folder: example.com/blog/my-recipe
+  const roots = [origin, ...(parts.length > 1 ? [`${origin}/${encodeURIComponent(parts[0])}`] : [])];
+  for (const root of roots) {
+    const posts = await getJson(`${root}/wp-json/wp/v2/posts?${query}`);
+    if (!Array.isArray(posts)) continue; // not WordPress, or its API is closed
+    const post = posts[0] ?? (await getJson(`${root}/wp-json/wp/v2/pages?${query}`))?.[0];
+    if (!post) continue;
+    const author = plain(post._embedded?.author?.[0]?.name) || hostname.replace(/^www\./, '');
+    const body = post.content?.rendered ?? '';
+    const card = body.match(/wprm-recipe-container-(\d+)/)?.[1];
+    if (card) {
+      const data = await getJson(`${root}/wp-json/wp/v2/wprm_recipe/${card}`);
+      if (data?.recipe?.ingredients?.length) return fromWprm(data.recipe, author);
+    }
+    const schema = findSchema(post.yoast_head_json?.schema);
+    if (schema) return fromSchema(schema);
+    const tags = (post.class_list ?? []).join(' ').replace(/-/g, ' ');
+    return fromArticle(new DOMParser().parseFromString(body, 'text/html'), { title: plain(post.title?.rendered), author, tags });
+  }
+  return null;
+}
+
+/** Works only on the few sites that allow it, but costs nothing to try. */
+async function fromPage(url) {
+  try {
+    const res = await fetch(url, { credentials: 'omit', signal: AbortSignal.timeout(10000) });
+    if (!res.ok) return null;
+    const schema = schemaFromDocument(new DOMParser().parseFromString(await res.text(), 'text/html'));
+    return schema && fromSchema(schema);
+  } catch { return null; }
+}
+
+async function fromServer(url, server) {
+  const base = safeUrl(server);
+  if (!base) return null;
+  const schema = findSchema((await getJson(`${base.replace(/\/$/, '')}/?url=${encodeURIComponent(url)}`, 20000))?.recipe);
+  return schema && fromSchema(schema);
+}
+
+async function fromYouTube(url, key) {
+  const id = youtubeId(url);
+  if (key) {
+    const s = (await getJson(`https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${id}&key=${encodeURIComponent(key)}`))?.items?.[0]?.snippet;
+    if (s) {
+      const r = parseRecipeText(`${s.title}\n${s.description}`);
+      return r.ingredients.length >= 2 ? { recipe: { ...r, title: s.title, creator: { name: s.channelTitle, handle: '' } } } : { known: { title: s.title, creator: s.channelTitle }, reason: 'noRecipe' };
+    }
+  }
+  const info = await getJson(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`);
+  return { known: { title: info?.title ?? '', creator: info?.author_name ?? '' }, reason: key ? 'keyFailed' : 'noText' };
+}
+
+export async function importFromLink(link, { youtubeKey = '', importServer = '' } = {}) {
+  const { ok, url, platform, reason } = checkLink(link);
+  if (!ok) throw new Error(reason);
+  const found = (recipe) => ({ recipe: { ...recipe, source: { type: 'import', platform, url, demo: false } } });
+  const ask = (known = {}, why = 'noText') => ({ needsText: true, reason: why, known: { title: '', creator: '', ...known, url, platform } });
+  if (platform === 'youtube') {
+    const y = await fromYouTube(url, youtubeKey);
+    return y.recipe ? found(y.recipe) : ask(y.known, y.reason);
+  }
+  if (platform === 'tiktok') return ask({ creator: new URL(url).pathname.match(/\/(@[\w.]+)/)?.[1] ?? '' });
+  if (platform === 'instagram') return ask();
+  const recipe = (importServer && await fromServer(url, importServer)) || await fromWordPress(url) || await fromPage(url);
+  return recipe?.ingredients.length ? found(recipe) : ask({}, 'siteClosed');
+}
+
+export function importFromCaption(text, linkText = '', known = {}) {
   const link = checkLink(linkText || text);
   const r = parseRecipeText(text);
+  // A video title from YouTube is more reliable than the first line of a description.
+  if (known.title) r.title = known.title;
+  if (known.creator) r.creator = { name: known.creator, handle: known.creator.startsWith('@') ? known.creator : '' };
   return { ...r, source: { type: 'caption', platform: link.ok ? link.platform : '', url: link.ok ? link.url : '', demo: false } };
 }

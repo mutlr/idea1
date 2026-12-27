@@ -2,7 +2,7 @@
 import { html, trusted } from './lib/html.js';
 import { icon } from './lib/icons.js';
 import { recipeArt } from './lib/art.js';
-import { t } from './i18n/index.js';
+import { t, language } from './i18n/index.js';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -41,6 +41,8 @@ export function toast(text, action) {
 export const hideToast = () => $('#toast').classList.remove('on');
 /** Moving to another screen clears old messages, but not one shown by the move itself. */
 export const clearOldToast = () => { if (!sticky && Date.now() - shownAt > 600) hideToast(); };
+
+export const euros = (n) => new Intl.NumberFormat(language() === 'fi' ? 'fi-FI' : 'en-IE', { style: 'currency', currency: 'EUR' }).format(n);
 
 /** "2 cloves", "400 g", or just "3" for things counted one by one. */
 export const quantity = (q) => (q.unit && q.unit !== 'pcs' ? `${q.amount} ${t(`unit.${q.unit}`, { n: /^(1|[¼½¾⅓⅔])$/.test(q.amount) ? 1 : 2 })}` : q.amount);

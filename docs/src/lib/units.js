@@ -12,8 +12,8 @@ const ALIASES = {
   g: 'g gr gram grams gramme grammes', kg: 'kg kilo kilos kilogram kilograms', oz: 'oz ounce ounces', lb: 'lb lbs pound pounds',
   ml: 'ml millilitre millilitres milliliter milliliters', dl: 'dl decilitre decilitres deciliter deciliters', l: 'l litre litres liter liters',
   tsp: 'tsp tsps teaspoon teaspoons tl', tbsp: 'tbsp tbsps tbs tablespoon tablespoons rkl', cup: 'cup cups', floz: 'floz',
-  pcs: 'pcs pc piece pieces kpl', clove: 'clove cloves kynsi kynttä', slice: 'slice slices viipale viipaletta',
-  can: 'can cans tin tins prk tlk', pack: 'pack packs packet packets package packages pkt block blocks bunch pot', pinch: 'pinch pinches ripaus',
+  pcs: 'pcs pc piece pieces kpl', clove: 'clove cloves kynsi kynttä', slice: 'slice slices viipale viipaletta siivu siivua',
+  can: 'can cans tin tins prk tlk purkki purkkia tölkki tölkkiä', pack: 'pack packs packet packets package packages pkt block blocks bunch pot pkt pss pussi pussia paketti pakettia ruukku punt puntti nippu', pinch: 'pinch pinches ripaus',
 };
 const lookup = new Map(Object.entries(ALIASES).flatMap(([u, s]) => s.split(' ').map((a) => [a, u])));
 export const parseUnit = (w) => lookup.get(String(w).toLowerCase().replace(/\.$/, '')) ?? null;

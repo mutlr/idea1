@@ -7,6 +7,28 @@ const PORT = 8099, URL0 = `http://localhost:${PORT}/kauha/`, SHOTS = process.env
 let server = await serve(PORT);
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36' });
+const cors = { 'access-control-allow-origin': '*' };
+const step1 = (text) => ({ uid: 1, name: '', text: `<p>${text}</p>`, image: 0 });
+const POSTS = {
+  'plugin-stew': [{ link: '', title: { rendered: 'Blog post' }, content: { rendered: '<p>Story</p><div class="wprm-recipe-container" id="wprm-recipe-container-77"></div>' }, _embedded: { author: [{ name: 'Test Blogger' }] } }],
+  'card-pasta': [{ title: { rendered: 'Card pasta' }, content: { rendered: '<div class="tasty-recipes"><h2 class="tasty-recipes-title">Card pasta</h2><a class="tasty-recipes-author-name">Tess T</a><span class="tasty-recipes-yield">4 servings</span><span class="tasty-recipes-total-time">1 hour 10 minutes</span><div class="tasty-recipes-ingredients"><ul><li>12 ounces penne</li><li>2 cups marinara sauce</li></ul></div><div class="tasty-recipe-instructions"><ol><li>Boil the pasta.</li><li>Stir in the sauce.</li></ol></div></div>' }, _embedded: {} }],
+  'kanakeitto': [{ title: { rendered: 'Arjen kanakeitto &#8211; helppo' }, content: { rendered: '<p>Tarina.</p><h3>Ainekset</h3><p>4 annosta</p><ul><li>400 g kananrintafileetä</li><li>5 perunaa</li><li>2 dl kermaa</li></ul><h3>Ohje</h3><ol><li>Paista kana.</li><li>Keitä kaikki kypsäksi.</li></ol>' }, _embedded: { author: [{ name: 'Testi Bloggaaja' }] } }],
+  'no-recipe-here': [{ title: { rendered: 'My kitchen' }, content: { rendered: '<p>Just a story.</p>' } }],
+};
+const WPRM = { recipe: { name: 'Plugin &amp; stew', author_name: '', servings: '6', total_time: '120', ingredients: [{ name: '', ingredients: [{ amount: '1 ½', unit: 'lb.', name: 'boneless chicken thighs', notes: 'trimmed, $6.10' }, { amount: '28', unit: 'oz. can', name: 'crushed tomatoes', notes: '' }, { amount: '2', unit: '', name: 'garlic cloves', notes: 'minced' }] }], instructions: [{ name: '', instructions: [step1('Heat the oven to 400°F.'), step1('Bake for <strong>40</strong> minutes.')] }], nutrition: { calories: 465, protein: 35, carbohydrates: 23, fat: 21 }, tags: { course: [{ name: 'Main Course' }], cuisine: [{ name: 'American' }] } } };
+const YT = { title: 'Crispy tofu bowl', channelTitle: 'Tofu Tester', description: 'Best bowl!\n\nIngredients:\n200 g tofu\n1 dl rice\n\nMethod:\n1. Fry the tofu.\n2. Serve on rice.' };
+const asked = [];
+await ctx.route((u) => u.port !== String(PORT), async (route) => {
+  const u = new URL(route.request().url()); asked.push(u.href);
+  const json = (body, status = 200) => route.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify(body) });
+  if (u.pathname.endsWith('/wp/v2/posts') && u.hostname === 'blog.example.com') return json(POSTS[u.searchParams.get('slug')] ?? []);
+  if (u.pathname.endsWith('/wprm_recipe/77')) return json(WPRM);
+  if (u.hostname === 'www.googleapis.com') return u.searchParams.get('key') === 'good-key' ? json({ items: [{ snippet: YT }] }) : json({ error: {} }, 400);
+  if (u.pathname === '/oembed') return json({ title: 'Crispy tofu bowl', author_name: 'Tofu Tester' });
+  if (u.hostname === 'import.example.dev') return !u.search.includes('closed') ? json({ error: 'noRecipe' }, 404) : json({ recipe: { '@type': 'Recipe', name: 'Server soup', author: { name: 'Site Cook' }, recipeYield: ['4', '4 servings'], totalTime: 'PT35M', recipeIngredient: ['1 kg potatoes', '2 leeks'], recipeInstructions: [{ '@type': 'HowToStep', text: 'Boil.' }, { '@type': 'HowToSection', itemListElement: [{ text: 'Blend.' }] }], nutrition: { calories: '210 kcal', proteinContent: '6 g' } } });
+  if (route.request().isNavigationRequest()) return route.fulfill({ body: 'original' });
+  return route.abort();
+});
 const page = await ctx.newPage();
 page.setDefaultTimeout(5000);
 const problems = [];
@@ -89,23 +111,54 @@ await step('Import: helpful errors', async () => {
   await page.locator('#link input').fill('hello'); await btn('Get recipe').tap(); assert.match(await e.innerText(), /look like a link/);
   await page.locator('#link input').fill('https://www.instagram.com/someone'); await btn('Get recipe').tap(); assert.match(await e.innerText(), /profile/);
 });
-await step('Import demo from TikTok, Instagram, YouTube and a website; edit then save', async () => {
-  for (const [url, title, on] of [['https://www.tiktok.com/@cook/video/7311', 'Sticky gochujang', 'on TikTok'], ['https://www.instagram.com/reel/C9x/', 'Crispy halloumi', 'on Instagram'], ['https://youtube.com/shorts/a1B2', 'Burger bowl', 'on YouTube'], ['https://recipes.example.com/soup', 'Creamy salmon soup', 'on website']]) {
-    await nav('import'); await page.locator('#link input').fill(url); await btn('Get recipe').tap(); await h1('Check before saving');
-    await page.locator('.notice', { hasText: 'Demo result' }).waitFor(); assert.ok((await page.locator('[name=title]').inputValue()).startsWith(title));
-    if (/Sticky/.test(title)) { await shot('review', true); await page.locator('[name=title]').fill('Sticky gochujang chicken, my way'); await page.locator('.ing-row [name=amount]').first().fill('800'); }
-    await btn('Save recipe').tap(); await h1(title); assert.ok((await page.locator('.by').innerText()).includes(on)); assert.match(await page.locator('.by').innerText(), /Demo/); await page.locator('.eyebrow .badge.demo').waitFor();
-    if (/Sticky/.test(title)) { assert.match(await page.locator('h1').innerText(), /my way/); assert.match(await page.locator('#ings').innerText(), /800 g/); await shot('imported'); }
-    await ctx.route('**/*', (r) => (r.request().url().startsWith(URL0) ? r.continue() : r.fulfill({ body: 'original' })));
-    const [pop] = await Promise.all([ctx.waitForEvent('page'), btn('Open original').tap()]); await pop.waitForLoadState(); assert.equal(pop.url(), url); await pop.close();
-    await btn('Back').tap();
-  }
+const importLink = async (url) => { await nav('import'); await page.locator('#link input').fill(url); await btn('Get recipe').tap(); };
+const openSetup = async () => { if (!await page.locator('#setup[open]').count()) await page.locator('summary').tap(); };
+const save = async (title) => { await btn('Save recipe').tap(); await h1(title); };
+await step('Import from a recipe website: recipe plugin, recipe card, plain Finnish article', async () => {
+  await importLink('https://blog.example.com/2026/plugin-stew/'); await h1('Check before saving'); await page.locator('.notice', { hasText: 'Read from blog.example.com' }).waitFor(); await shot('review', true);
+  assert.equal(await page.locator('[name=title]').inputValue(), 'Plugin & stew'); assert.equal(await page.locator('[name=creator]').inputValue(), 'Test Blogger'); assert.equal(await page.locator('[name=servings]').inputValue(), '6'); assert.equal(await page.locator('[name=calories]').inputValue(), '465');
+  await page.locator('[name=title]').fill('Plugin stew, my way'); await save('Plugin stew, my way'); assert.match(await page.locator('.by').innerText(), /Test Blogger on website/); assert.equal(await page.locator('.eyebrow .badge').count(), 0);
+  assert.match(await page.locator('#ings').innerText(), /680 g[\s\S]*kanan paistileike[\s\S]*795 g[\s\S]*2 cloves/); assert.match(await page.locator('#steps').innerText(), /205 °C[\s\S]*40 minutes/); await shot('imported');
+  const [pop] = await Promise.all([ctx.waitForEvent('page'), btn('Open original').tap()]); await pop.waitForLoadState(); assert.equal(pop.url(), 'https://blog.example.com/2026/plugin-stew/'); await pop.close(); await btn('Back').tap();
+  await importLink('https://blog.example.com/card-pasta/'); await h1('Check before saving'); assert.equal(await page.locator('[name=time]').inputValue(), '70'); assert.equal(await page.locator('.ing-row').count(), 2); await save('Card pasta'); await btn('Back').tap();
+  await importLink('https://blog.example.com/kanakeitto/'); await h1('Check before saving'); assert.equal(await page.locator('.ing-row').count(), 3); assert.equal(await page.locator('.step-row').count(), 2); assert.equal(await page.locator('[name=servings]').inputValue(), '4'); await save('Arjen kanakeitto – helppo'); await btn('Back').tap();
+});
+await step('A closed site explains itself, and the import server reads it once added', async () => {
+  await importLink('https://closed.example.org/soup'); await page.locator('#known', { hasText: 'doesn’t let the app read' }).waitFor(); assert.equal(await page.locator('#caption input[type=url]').inputValue(), 'https://closed.example.org/soup');
+  await importLink('https://blog.example.com/no-recipe-here/'); await page.locator('#known', { hasText: 'doesn’t let the app read' }).waitFor();
+  await openSetup(); await page.locator('[name=server]').fill('nope'); await btn('Save').tap(); await page.locator('#setup .error', { hasText: 'https://' }).waitFor(); await shot('setup', true);
+  await page.locator('[name=server]').fill('https://import.example.dev'); await btn('Save').tap(); await page.locator('#toast', { hasText: 'Import settings saved' }).waitFor();
+  await importLink('https://closed.example.org/soup'); await h1('Check before saving'); assert.equal(await page.locator('.step-row').count(), 2); assert.equal(await page.locator('[name=calories]').inputValue(), '210'); await save('Server soup'); await btn('Back').tap();
+});
+await step('YouTube: title and channel without a key, the whole recipe with one', async () => {
+  await importLink('https://youtube.com/shorts/a1B2'); await page.locator('#known', { hasText: 'Crispy tofu bowl' }).waitFor(); assert.match(await page.locator('#known').innerText(), /by Tofu Tester/); await page.waitForTimeout(150); await shot('youtube');
+  await page.locator('#caption textarea').fill('200 g tofu\n1 dl rice\n1. Fry the tofu.'); await btn('Read text').tap(); await h1('Check before saving'); assert.equal(await page.locator('[name=title]').inputValue(), 'Crispy tofu bowl'); assert.equal(await page.locator('[name=creator]').inputValue(), 'Tofu Tester'); await btn('Back').tap(); await h1('Import a recipe'); await btn('Discard').tap();
+  await openSetup(); await page.locator('[name=key]').fill('bad'); await btn('Save').tap(); await importLink('https://youtube.com/shorts/a1B2'); await page.locator('#known', { hasText: 'Check your YouTube key' }).waitFor();
+  await openSetup(); await page.locator('[name=key]').fill('good-key'); await btn('Save').tap(); await importLink('https://youtube.com/shorts/a1B2'); await h1('Check before saving'); assert.equal(await page.locator('.step-row').count(), 2); await save('Crispy tofu bowl'); assert.match(await page.locator('.by').innerText(), /on YouTube/); await btn('Back').tap();
+});
+const screenshot = async () => { const p = await browser.newPage({ viewport: { width: 390, height: 520 }, deviceScaleFactor: 2 }); await p.setContent('<body style="font:16px/1.5 sans-serif;padding:16px;white-space:pre-line">Speedy tofu rice\n\nIngredients:\n300 g tofu\n2 dl basmati rice\n1 tbsp soy sauce\n\nMethod:\n1. Cook the rice in plenty of salted water until it is soft and fluffy.\n2. Fry the tofu and serve.</body>'); const b = await p.screenshot(); await p.close(); return b; };
+await step('TikTok and Instagram: credit and link kept, screenshot read on the device', async () => {
+  await importLink('https://www.instagram.com/reel/C9x/'); await page.locator('#known', { hasText: 'Instagram doesn’t let' }).waitFor();
+  await importLink('https://www.tiktok.com/@testcook/video/7311'); await page.locator('#known', { hasText: '@testcook' }).waitFor(); asked.length = 0;
+  await page.locator('.file input').setInputFiles({ name: 's.png', mimeType: 'image/png', buffer: await screenshot() }); await page.locator('#ocr', { hasText: 'Check the text' }).waitFor({ timeout: 40000 }); await shot('ocr', true); assert.deepEqual(asked, []);
+  await btn('Read text').tap(); await h1('Check before saving'); assert.equal(await page.locator('[name=title]').inputValue(), 'Speedy tofu rice'); assert.equal(await page.locator('.ing-row').count(), 3); assert.equal(await page.locator('.step-row').count(), 2); assert.equal(await page.locator('[name=creator]').inputValue(), '@testcook');
+  await save('Speedy tofu rice'); assert.match(await page.locator('.by').innerText(), /@testcook on TikTok/); await btn('Back').tap();
+});
+await step('Prices: store links, type in, compare, totals, recipe cost', async () => {
+  await nav('list'); const potato = page.locator('.item', { hasText: 'peruna' });
+  await potato.locator('[data-price]').tap(); assert.deepEqual(await page.locator('.stores a').evaluateAll((l) => l.map((a) => a.href)), ['https://www.k-ruoka.fi/kauppa/tuotehaku?haku=peruna', 'https://www.s-kaupat.fi/hakutulokset?queryString=peruna', 'https://www.lidl.fi/q/search?q=peruna']);
+  await btn('Save price').tap(); await page.locator('dialog .error', { hasText: 'price' }).waitFor(); await page.locator('dialog [name=price]').fill('1,99'); await page.locator('dialog [name=amount]').fill('1'); await page.locator('dialog [name=unit]').selectOption('kg'); await page.waitForTimeout(100); await shot('price'); await btn('Save price').tap();
+  assert.match(await potato.innerText(), /€3\.98[\s\S]*K-Ruoka/);
+  await potato.locator('[data-price]').tap(); await page.locator('dialog input[value=lidl]').tap(); await page.locator('dialog [name=store]').fill('Lidl Kamppi'); await page.locator('dialog [name=price]').fill('2.50'); await page.locator('dialog [name=amount]').fill('2'); await page.locator('dialog [name=unit]').selectOption('kg'); await btn('Save price').tap(); assert.match(await potato.innerText(), /€2\.50[\s\S]*Lidl Kamppi/);
+  assert.match(await page.locator('.totals').innerText(), /1 of \d+ items priced/); await page.locator('.totals').scrollIntoViewIfNeeded(); await shot('totals'); await page.evaluate(() => scrollTo(0, 0)); await shot('list-prices');
+  await potato.locator('[data-price]').tap(); assert.equal(await page.locator('.prices li').count(), 2); await shot('price-compare'); await btn('Delete the price at K-Ruoka').tap(); assert.equal(await page.locator('.prices li').count(), 1); await btn('Close').tap();
+  await go('#/recipe/sample-dill-salmon'); await page.locator('.cost', { hasText: '€0.31 per serving' }).waitFor(); assert.match(await page.locator('.cost').innerText(), /1 of 8 ingredients/); await go('#/discover');
 });
 await step('Import by caption (real parsing), draft survives a reload', async () => {
-  await nav('import'); await btn('Read caption').tap(); assert.match(await page.locator('#caption .error').innerText(), /Paste the caption/);
-  await page.locator('#caption textarea').fill('nice video!!'); await btn('Read caption').tap(); assert.match(await page.locator('#caption .error').innerText(), /No ingredients/);
+  await nav('import'); await btn('Read text').tap(); assert.match(await page.locator('#caption .error').innerText(), /Paste the text/);
+  await page.locator('#caption textarea').fill('nice video!!'); await btn('Read text').tap(); assert.match(await page.locator('#caption .error').innerText(), /No ingredients/);
   await page.locator('#caption textarea').fill('Speedy prawn rice\n@testcook\nServes 2\n15 min\n\nIngredients:\n300 g peeled prawns\n1.5 dl basmati rice\n1 dl peas\n2 tbsp dragon sauce\n\nMethod:\n1. Cook the rice.\n2. Fry the prawns and peas.\n3. Mix with the sauce.');
-  await page.locator('#caption input').fill('https://youtube.com/shorts/xyz'); await btn('Read caption').tap(); await h1('Check before saving');
+  await page.locator('#caption input[type=url]').fill('https://youtube.com/shorts/xyz'); await btn('Read text').tap(); await h1('Check before saving');
   assert.equal(await page.locator('.ing-row').count(), 4); assert.equal(await page.locator('.step-row').count(), 3); assert.equal(await page.locator('[name=creator]').inputValue(), '@testcook');
   await page.locator('#estNote', { hasText: '3 of 4' }).waitFor(); assert.equal(await page.locator('input[name=diets]:checked').count(), 0);
   await page.locator('[name=title]').fill('Speedy prawn rice bowl'); await page.waitForTimeout(500); await page.reload(); assert.equal(await page.locator('[name=title]').inputValue(), 'Speedy prawn rice bowl');
@@ -113,10 +166,10 @@ await step('Import by caption (real parsing), draft survives a reload', async ()
 });
 await step('My recipes: grouping by cuisine, meal and diet, and search', async () => {
   await nav('mine'); const heads = async () => (await page.locator('.group h2').allInnerTexts()).map((x) => x.replace(/\s*\d+$/, ''));
-  assert.deepEqual(await heads(), ['Finnish', 'American', 'Korean', 'Mediterranean', 'Other']); await shot('mine');
-  await btn('Meal').tap(); assert.deepEqual(await heads(), ['Lunch', 'Dinner', 'No meal set']); await btn('Diet').tap(); assert.ok((await heads()).includes('Gluten-free'));
+  assert.deepEqual(await heads(), ['Finnish', 'American', 'Other']); await shot('mine');
+  await btn('Meal').tap(); assert.deepEqual(await heads(), ['Dinner', 'No meal set']); await btn('Diet').tap(); assert.ok((await heads()).includes('Gluten-free'));
   await btn('Cuisine').tap(); const s = page.locator('.search input'), cards = () => page.locator('.card').count();
-  await s.fill('burger'); assert.equal(await cards(), 1); await s.fill('lohi'); assert.equal(await cards(), 2); await s.fill('harbour'); assert.equal(await cards(), 1); await s.fill('testcook'); assert.equal(await cards(), 1); await s.fill('zzz'); await page.locator('.empty').waitFor(); await s.fill('');
+  await s.fill('stew'); assert.equal(await cards(), 1); await s.fill('lohi'); assert.equal(await cards(), 1); await s.fill('harbour'); assert.equal(await cards(), 1); await s.fill('testcook'); assert.equal(await cards(), 2); await s.fill('zzz'); await page.locator('.empty').waitFor(); await s.fill('');
 });
 await step('Add my own recipe by typing', async () => {
   await page.getByRole('link', { name: 'Add recipe' }).tap(); await shot('add', true); await page.locator('#type').tap(); await h1('New recipe');
@@ -142,11 +195,21 @@ await step('Add my own recipe by pasting', async () => {
 });
 await step('Data is still there after closing and reopening', async () => {
   await btn('Back').tap(); const saved = await page.evaluate(async () => (await import('./src/store.js')).savedRecipes().length);
-  await page.goto('about:blank'); await go('#/mine'); await h1('My recipes'); assert.equal(await page.evaluate(async () => (await import('./src/store.js')).savedRecipes().length), saved); assert.equal(saved, 8);
+  await page.goto('about:blank'); await go('#/mine'); await h1('My recipes'); assert.equal(await page.evaluate(async () => (await import('./src/store.js')).savedRecipes().length), saved); assert.equal(saved, 10); assert.equal(await page.evaluate(async () => (await import('./src/store.js')).prices().length), 1);
   await nav('list'); assert.ok(await page.locator('.item').count() > 10);
 });
-await step('Sharing from another app fills the import link', async () => {
-  await go('?title=Reel&text=' + encodeURIComponent('Look at this https://www.instagram.com/reel/Zz9/')); await h1('Import a recipe'); assert.equal(await page.locator('#link input').inputValue(), 'https://www.instagram.com/reel/Zz9/');
+const share = async (text, image) => page.evaluate(async ([text, image]) => {
+  // What Android does: a form post to the share address, from outside the page.
+  const f = document.createElement('form'); f.method = 'post'; f.enctype = 'multipart/form-data'; f.action = './share';
+  const add = (name, type) => { const i = document.createElement('input'); i.name = name; i.type = type; f.append(i); return i; };
+  add('text', 'text').value = text;
+  if (image) { const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob(image), (c) => c.charCodeAt(0))], 's.png', { type: 'image/png' })); add('images', 'file').files = d.files; }
+  document.body.append(f); f.submit();
+}, [text, image]);
+await step('Sharing a link or a screenshot from another app', async () => {
+  await go(''); await page.evaluate(() => navigator.serviceWorker.ready); await page.reload();
+  await share('Look at this https://blog.example.com/card-pasta/ wow'); await h1('Check before saving'); assert.equal(await page.locator('[name=title]').inputValue(), 'Card pasta'); await btn('Back').tap(); await h1('Import a recipe'); await btn('Discard').tap();
+  await share('', (await screenshot()).toString('base64')); await page.locator('#ocr', { hasText: 'Check the text' }).waitFor({ timeout: 40000 }); assert.match(await page.locator('#caption textarea').inputValue(), /300 g tofu/);
 });
 await step('Every control is big enough to tap, on small phones too', async () => {
   for (const w of [320, 360]) { await page.setViewportSize({ width: w, height: 700 }); for (const h of ['#/discover', '#/import', '#/mine', '#/add', '#/list', '#/recipe/sample-dill-salmon']) {
@@ -162,9 +225,9 @@ await step('Install requirements: manifest, icons, service worker', async () => 
 });
 await step('Works with the server switched off', async () => {
   await page.reload(); server.closeAllConnections(); await new Promise((r) => server.close(r));
-  await page.reload(); assert.equal(await count(), 12); await go('?text=https%3A%2F%2Fyoutube.com%2Fshorts%2Fq'); await h1('Import a recipe'); await nav('mine'); assert.ok(await page.locator('.card').count() >= 8);
+  await page.reload(); assert.equal(await count(), 12); await share('', (await screenshot()).toString('base64')); await page.locator('#ocr', { hasText: 'Check the text' }).waitFor({ timeout: 40000 }); await nav('mine'); assert.ok(await page.locator('.card').count() >= 8);
 });
-const real = problems.filter((p) => !/ERR_CONNECTION_REFUSED|Offline mode/.test(p));
+const real = problems.filter((p) => !/ERR_CONNECTION_REFUSED|ERR_FAILED|status of 40[04]|Offline mode/.test(p));
 if (real.length) { failed++; console.log('Page errors:', [...new Set(real)]); }
 await browser.close();
 console.log(failed ? `${failed} FAILED` : 'ALL PASSED');

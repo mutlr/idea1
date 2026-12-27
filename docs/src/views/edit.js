@@ -35,7 +35,7 @@ export function mount(root, id) {
 
   set(root, html`<header class="top"><button type="button" class="icon-btn" data-back aria-label="${t('common.back')}">${icon('back')}</button>${badge(r)}</header>
     <h1>${t(title)}</h1>
-    ${mode === 'review' && html`<p class="notice">${t(r.source.demo ? 'edit.demo' : 'edit.caption')}</p>`}
+    ${mode === 'review' && html`<p class="notice">${r.source.type === 'import' ? t('edit.import', { site: new URL(r.source.url).hostname.replace(/^www\./, '') }) : t('edit.caption')}</p>`}
     <form id="form" novalidate>
       ${field('title', 'edit.name', r.title)}<p class="error" data-for="title" role="alert"></p>
       ${field('creator', 'edit.creator', r.creator.name, `placeholder="${t('edit.creatorHint')}"`)}

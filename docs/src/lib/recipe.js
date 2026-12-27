@@ -1,4 +1,4 @@
-import { byId, matchIngredient } from '../data/ingredients.js';
+import { byId, matchIngredient, normalise } from '../data/ingredients.js';
 import { toGrams, UNITS } from './units.js';
 
 export const SCHEMA_VERSION = 1;
@@ -41,6 +41,8 @@ export function suggestDiets(ingredients) {
     const item = byId.get(line.catalogueId);
     if (!item) return null;
     item.has.forEach((h) => has.add(h));
+    // "cream" matches our lactose-free cream, but the recipe may mean the ordinary kind.
+    if (item.has.includes('dairy') && !/la[ck]to/i.test(line.name) && normalise(line.name) !== normalise(item.name) && item.id !== 'parmesan') has.add('lactose');
   }
   const no = (...h) => h.every((x) => !has.has(x));
   return DIETS.filter((d) => ({

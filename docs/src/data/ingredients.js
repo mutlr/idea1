@@ -108,8 +108,182 @@ export const CATALOGUE = [
   c('oregano', 'dried oregano', 'kuivattu oregano', 'spices', [0, 0, 0, 0], { density: 0.2, aliases: ['oregano'] }),
   c('allspice', 'ground allspice', 'jauhettu maustepippuri', 'spices', [0, 0, 0, 0], { density: 0.45, aliases: ['allspice'] }),
   c('chilli-flakes', 'chilli flakes', 'chilihiutale', 'spices', [0, 0, 0, 0], { density: 0.35, aliases: ['chili flakes', 'chilli', 'chili'] }),
+  // Common in recipes from other sites
+  c('pork-mince', 'pork mince', 'sianjauheliha', 'meat', [220, 18, 0, 16], { has: ['meat'], aliases: ['ground pork', 'minced pork'], art: 'meatball' }),
+  c('mixed-mince', 'beef and pork mince', 'sika-nautajauheliha', 'meat', [225, 18, 0, 17], { has: ['meat'], aliases: ['jauheliha'], art: 'meatball' }),
+  c('pork-fillet', 'pork fillet', 'porsaan sisäfilee', 'meat', [110, 22, 0, 2], { has: ['meat'], aliases: ['pork tenderloin', 'pork chop', 'pork loin', 'pork', 'possu'], art: 'chicken' }),
+  c('bacon', 'bacon', 'pekoni', 'meat', [280, 16, 1, 24], { has: ['meat'], units: { slice: 15, pack: 140 }, aliases: ['streaky bacon'], art: 'beef' }),
+  c('ham', 'ham', 'kinkku', 'meat', [105, 19, 1, 3], { has: ['meat'], units: { slice: 15 }, aliases: ['cooked ham', 'prosciutto'], art: 'salmon' }),
+  c('sausage', 'sausage', 'makkara', 'meat', [250, 12, 4, 21], { has: ['meat'], units: { pcs: 80 }, aliases: ['sausages', 'chorizo', 'nakki'], art: 'beef' }),
+  c('turkey-breast', 'turkey breast', 'kalkkunan rintafilee', 'meat', [105, 24, 0, 1], { has: ['meat'], aliases: ['turkey'], art: 'chicken' }),
+  c('cod', 'cod fillet', 'turskafilee', 'fish', [78, 18, 0, 0.6], { has: ['fish'], units: { pcs: 130 }, aliases: ['cod', 'white fish', 'pollock', 'seiti', 'turska'], art: 'tuna' }),
+  c('eggwhite', 'egg white', 'valkuainen', 'dairy', [48, 11, 0.7, 0], { has: ['egg'], density: 1.03, units: { pcs: 33 }, aliases: ['egg whites', 'munanvalkuainen'] }),
+  c('whipping-cream', 'whipping cream', 'vispikerma', 'dairy', [335, 2, 3, 35], { has: ['dairy', 'lactose'], aliases: ['heavy cream', 'heavy whipping cream', 'double cream'] }),
+  c('creme-fraiche', 'crème fraîche', 'ranskankerma', 'dairy', [290, 2.4, 3, 30], { has: ['dairy', 'lactose'], aliases: ['creme fraiche', 'sour cream', 'smetana', 'kermaviili'] }),
+  c('cream-cheese', 'cream cheese', 'tuorejuusto', 'dairy', [230, 6, 4, 21], { has: ['dairy', 'lactose'], units: { pack: 200 }, aliases: ['philadelphia', 'maustamaton tuorejuusto'] }),
+  c('mozzarella', 'mozzarella', 'mozzarella', 'dairy', [250, 18, 1, 19], { has: ['dairy', 'lactose'], density: 0.45, units: { pcs: 125 }, aliases: ['mozzarella cheese', 'shredded mozzarella'], art: 'cube' }),
+  c('parmesan', 'parmesan', 'parmesaani', 'dairy', [400, 35, 0, 29], { has: ['dairy'], density: 0.4, aliases: ['parmesan cheese', 'parmigiano reggiano', 'parmesaanijuusto', 'pecorino'] }),
+  c('ricotta', 'ricotta', 'ricotta', 'dairy', [150, 9, 4, 11], { has: ['dairy', 'lactose'], units: { pack: 250 }, aliases: ['ricotta cheese'], art: 'cube' }),
+  c('buttermilk', 'buttermilk', 'piimä', 'dairy', [40, 3.3, 4.5, 1], { has: ['dairy', 'lactose'] }),
+  c('yogurt-plain', 'plain yogurt', 'maustamaton jogurtti', 'dairy', [60, 4, 5, 2.5], { has: ['dairy', 'lactose'], aliases: ['natural yogurt', 'plain yoghurt'] }),
+  c('oat-milk', 'oat drink', 'kaurajuoma', 'dairy', [45, 1, 6.5, 1.5], { has: ['gluten'], aliases: ['oat milk', 'kauramaito'] }),
+  c('almond-milk', 'almond drink', 'mantelijuoma', 'dairy', [15, 0.5, 0.3, 1.2], { aliases: ['almond milk', 'unsweetened almond milk'] }),
+  c('soy-milk', 'soy drink', 'soijajuoma', 'dairy', [38, 3.3, 1.5, 1.8], { aliases: ['soy milk', 'soya milk', 'soijamaito'] }),
+  c('soy-yogurt', 'soy yogurt', 'soijajogurtti', 'dairy', [55, 4, 3, 2.5], { aliases: ['soya yogurt'] }),
+  c('tempeh', 'tempeh', 'tempe', 'produce', [190, 19, 8, 11], { aliases: ['tempe'], art: 'tofu' }),
+  c('kidney-beans', 'canned kidney beans', 'kidneypavut', 'canned', [105, 7.5, 14, 0.6], { units: { can: 240 }, aliases: ['kidney beans', 'red beans', 'pinto beans'], art: 'blackbean' }),
+  c('green-lentils', 'green lentils', 'vihreät linssit', 'dry', [330, 24, 48, 1.5], { density: 0.85, aliases: ['brown lentils', 'black lentils'] }),
+  c('edamame', 'edamame beans', 'edamamepavut', 'frozen', [125, 11, 8, 5], { density: 0.65, aliases: ['edamame', 'soijapapu'], art: 'pea' }),
+  c('sweet-potato', 'sweet potato', 'bataatti', 'produce', [85, 1.6, 18, 0.1], { units: { pcs: 250 }, art: 'carrot' }),
+  c('courgette', 'courgette', 'kesäkurpitsa', 'produce', [18, 1.2, 2.2, 0.3], { units: { pcs: 250 }, aliases: ['zucchini'], art: 'cucumber' }),
+  c('aubergine', 'aubergine', 'munakoiso', 'produce', [25, 1, 4, 0.2], { units: { pcs: 300 }, aliases: ['eggplant'], art: 'mushroom' }),
+  c('cauliflower', 'cauliflower', 'kukkakaali', 'produce', [25, 2, 3, 0.3], { density: 0.45, units: { pcs: 600 }, art: 'broccoli' }),
+  c('celery', 'celery', 'lehtiselleri', 'produce', [14, 0.7, 1.6, 0.2], { units: { pcs: 40 }, aliases: ['celery stalk', 'celery rib', 'selleri'], art: 'leaf' }),
+  c('leek', 'leek', 'purjo', 'produce', [30, 1.6, 5, 0.3], { units: { pcs: 200 }, aliases: ['purjosipuli'], art: 'leaf' }),
+  c('green-beans', 'green beans', 'vihreät pavut', 'produce', [30, 1.9, 4, 0.2], { art: 'herb' }),
+  c('kale', 'kale', 'lehtikaali', 'produce', [35, 3.3, 2, 0.8], { density: 0.12, aliases: ['cavolo nero'], art: 'leaf' }),
+  c('rocket', 'rocket', 'rucola', 'produce', [25, 2.6, 2, 0.7], { density: 0.12, aliases: ['arugula'], art: 'leaf' }),
+  c('chilli', 'fresh chilli', 'tuore chili', 'produce', [40, 2, 6, 0.4], { units: { pcs: 12 }, aliases: ['jalapeno', 'jalapeño', 'red chilli', 'red chili', 'chilipalko', 'chili pepper'], art: 'pepper' }),
+  c('shallot', 'shallot', 'salottisipuli', 'produce', [45, 1.5, 8, 0.1], { units: { pcs: 25 }, art: 'onion' }),
+  c('mint', 'fresh mint', 'minttu', 'produce', [45, 3.5, 5, 0.8], { density: 0.15, units: { pack: 20 }, aliases: ['mint'], art: 'leaf' }),
+  c('chives', 'chives', 'ruohosipuli', 'produce', [30, 3, 2, 0.7], { density: 0.15, units: { pack: 20 }, art: 'herb' }),
+  c('thyme-fresh', 'fresh thyme', 'tuore timjami', 'produce', [0, 0, 0, 0], { density: 0.15, units: { pack: 20 }, art: 'herb' }),
+  c('rosemary-fresh', 'fresh rosemary', 'tuore rosmariini', 'produce', [0, 0, 0, 0], { density: 0.15, units: { pack: 20 }, art: 'herb' }),
+  c('apple', 'apple', 'omena', 'produce', [45, 0.3, 10, 0.1], { units: { pcs: 150 } }),
+  c('orange', 'orange', 'appelsiini', 'produce', [48, 0.9, 10, 0.1], { units: { pcs: 180 }, aliases: ['orange juice', 'orange zest'], art: 'lemon' }),
+  c('strawberries', 'strawberries', 'mansikka', 'frozen', [40, 0.6, 8, 0.3], { density: 0.6, units: { pcs: 12 }, aliases: ['strawberry'], art: 'raspberry' }),
+  c('mango', 'mango', 'mango', 'produce', [62, 0.7, 14, 0.3], { units: { pcs: 250 }, art: 'carrot' }),
+  c('pineapple', 'pineapple', 'ananas', 'canned', [55, 0.5, 12, 0.1], { units: { can: 140 }, art: 'corn' }),
+  c('berries', 'frozen mixed berries', 'marjasekoitus', 'frozen', [45, 0.9, 8, 0.6], { density: 0.6, aliases: ['mixed berries', 'berries', 'marja'], art: 'bilberry' }),
+  c('flour', 'wheat flour', 'vehnäjauho', 'dry', [345, 11, 70, 1.5], { has: ['gluten'], density: 0.6, aliases: ['all purpose flour', 'plain flour', 'flour', 'vehnäjauhoja', 'vehnäjauhot'] }),
+  c('spelt-flour', 'spelt flour', 'spelttijauho', 'dry', [340, 13, 65, 2.5], { has: ['gluten'], density: 0.6 }),
+  c('almond-flour', 'almond flour', 'mantelijauho', 'dry', [610, 24, 7, 53], { density: 0.45, aliases: ['ground almond'] }),
+  c('potato-starch', 'potato starch', 'perunajauho', 'dry', [340, 0.1, 84, 0.1], { density: 0.75, aliases: ['perunajauhoja'] }),
+  c('breadcrumbs', 'breadcrumbs', 'korppujauho', 'dry', [370, 11, 72, 3], { has: ['gluten'], density: 0.45, aliases: ['bread crumbs', 'panko', 'panko breadcrumbs', 'breadcrumb', 'korppujauhoja'], art: 'crumb' }),
+  c('rice-noodles', 'rice noodles', 'riisinuudeli', 'dry', [355, 7, 79, 0.6], { aliases: ['rice noodle', 'vermicelli', 'riisinuudelit'], art: 'pasta' }),
+  c('egg-noodles', 'egg noodles', 'munanuudeli', 'dry', [355, 13, 68, 2.5], { has: ['gluten', 'egg'], aliases: ['noodles', 'noodle', 'ramen noodles', 'nuudeli'], art: 'pasta' }),
+  c('pasta-white', 'durum pasta', 'pasta', 'dry', [355, 12, 72, 1.5], { has: ['gluten'], aliases: ['macaroni', 'rigatoni', 'fusilli', 'linguine', 'fettuccine', 'tagliatelle', 'orzo', 'makaroni', 'spagetti', 'lasagne sheets'], art: 'pasta' }),
+  c('quinoa', 'quinoa', 'kvinoa', 'dry', [365, 14, 60, 6], { density: 0.8, art: 'rice' }),
+  c('couscous', 'couscous', 'kuskus', 'dry', [355, 12, 70, 1.5], { has: ['gluten'], density: 0.75, art: 'rice' }),
+  c('bulgur', 'bulgur', 'bulgur', 'dry', [345, 12, 65, 1.5], { has: ['gluten'], density: 0.75, aliases: ['bulgur wheat'], art: 'rice' }),
+  c('jasmine-rice', 'jasmine rice', 'jasmiiniriisi', 'dry', [350, 7, 79, 0.6], { density: 0.85, aliases: ['arborio rice', 'sushi rice', 'brown rice', 'long grain rice', 'white rice', 'risottoriisi'], art: 'rice' }),
+  c('rice-cooked', 'cooked rice', 'keitetty riisi', 'dry', [130, 2.6, 28, 0.3], { density: 0.75, aliases: ['cooked white rice', 'cooked brown rice', 'cooked basmati rice', 'cooked jasmine rice', 'leftover rice'], art: 'rice' }),
+  c('bread-white', 'bread', 'leipä', 'bakery', [250, 9, 45, 3], { has: ['gluten'], units: { slice: 35, pcs: 60 }, aliases: ['sourdough bread', 'sourdough', 'white bread', 'toast', 'paahtoleipä', 'baguette', 'ciabatta'], art: 'bread' }),
+  c('burger-bun', 'burger bun', 'sämpylä', 'bakery', [270, 9, 47, 5], { has: ['gluten'], units: { pcs: 60 }, aliases: ['hamburger bun', 'bun', 'brioche bun', 'pita bread', 'pita', 'pitaleipä'], art: 'flatbread' }),
+  c('naan', 'naan bread', 'naanleipä', 'bakery', [290, 9, 50, 6], { has: ['gluten', 'dairy', 'lactose'], units: { pcs: 120 }, aliases: ['naan'], art: 'flatbread' }),
+  c('corn-tortilla', 'corn tortilla', 'maissitortilla', 'bakery', [220, 5.5, 45, 3], { units: { pcs: 25 }, art: 'flatbread' }),
+  c('granola', 'granola', 'granola', 'dry', [440, 10, 58, 17], { has: ['gluten', 'honey'], density: 0.45, aliases: ['muesli', 'mysli'], art: 'crumb' }),
+  c('chia', 'chia seeds', 'chiansiemen', 'dry', [440, 17, 8, 31], { density: 0.7, aliases: ['chia seed', 'chiansiemeniä'] }),
+  c('flaxseed', 'flaxseed', 'pellavansiemen', 'dry', [515, 20, 3, 42], { density: 0.6, aliases: ['flax seed', 'ground flaxseed', 'linseed'] }),
+  c('sesame-seeds', 'sesame seeds', 'seesaminsiemen', 'dry', [600, 20, 10, 52], { density: 0.6, aliases: ['sesame seed', 'seesaminsiemeniä'] }),
+  c('walnuts', 'walnuts', 'saksanpähkinä', 'dry', [680, 15, 7, 65], { density: 0.45, aliases: ['walnut'], art: 'nut' }),
+  c('cashews', 'cashew nuts', 'cashewpähkinä', 'dry', [580, 18, 27, 44], { density: 0.55, aliases: ['cashew', 'cashews'], art: 'nut' }),
+  c('peanuts', 'peanuts', 'maapähkinä', 'dry', [600, 26, 12, 49], { density: 0.6, aliases: ['peanut'], art: 'nut' }),
+  c('hazelnuts', 'hazelnuts', 'hasselpähkinä', 'dry', [650, 15, 7, 61], { density: 0.55, aliases: ['hazelnut'], art: 'nut' }),
+  c('peanut-butter', 'peanut butter', 'maapähkinävoi', 'dry', [610, 26, 13, 50], { density: 1.08 }),
+  c('dark-chocolate', 'dark chocolate', 'tumma suklaa', 'dry', [560, 8, 38, 41], { has: ['dairy'], aliases: ['chocolate chips', 'chocolate', 'suklaa', 'taloussuklaa'], art: 'crumb' }),
+  c('maple-syrup', 'maple syrup', 'vaahterasiirappi', 'dry', [260, 0, 67, 0], { density: 1.33, aliases: ['agave syrup', 'syrup', 'siirappi'] }),
+  c('baking-powder', 'baking powder', 'leivinjauhe', 'dry', [0, 0, 0, 0], { density: 0.9, aliases: ['leivinjauhetta'] }),
+  c('baking-soda', 'baking soda', 'ruokasooda', 'dry', [0, 0, 0, 0], { density: 0.95, aliases: ['bicarbonate of soda', 'soodaa'] }),
+  c('yeast', 'dry yeast', 'kuivahiiva', 'dry', [0, 0, 0, 0], { density: 0.6, units: { pack: 11 }, aliases: ['yeast', 'instant yeast', 'active dry yeast', 'hiiva'] }),
+  c('vanilla', 'vanilla extract', 'vaniljauute', 'dry', [0, 0, 0, 0], { aliases: ['vanilla', 'vanilla sugar', 'vaniljasokeri', 'vaniljasokeria'] }),
+  c('gelatine', 'gelatine', 'liivate', 'dry', [0, 0, 0, 0], { has: ['meat'], units: { pcs: 2 }, aliases: ['gelatin'] }),
+  c('coconut-oil', 'coconut oil', 'kookosöljy', 'other', [890, 0, 0, 99], { density: 0.92 }),
+  c('sesame-oil', 'sesame oil', 'seesamiöljy', 'other', [885, 0, 0, 100], { density: 0.92, aliases: ['toasted sesame oil'] }),
+  c('mayonnaise', 'mayonnaise', 'majoneesi', 'other', [700, 1, 2, 77], { has: ['egg'], density: 0.95, aliases: ['mayo'] }),
+  c('ketchup', 'ketchup', 'ketsuppi', 'other', [100, 1.3, 22, 0.1], { density: 1.15 }),
+  c('hot-sauce', 'hot sauce', 'chilikastike', 'other', [60, 1, 12, 0.5], { density: 1.05, aliases: ['sriracha', 'tabasco', 'chili sauce', 'sweet chilli sauce'] }),
+  c('fish-sauce', 'fish sauce', 'kalakastike', 'other', [50, 9, 3, 0], { has: ['fish'], density: 1.2 }),
+  c('oyster-sauce', 'oyster sauce', 'osterikastike', 'other', [90, 2, 20, 0.2], { has: ['fish', 'gluten'], density: 1.2 }),
+  c('worcestershire', 'Worcestershire sauce', 'worcestershirekastike', 'other', [80, 1, 19, 0], { has: ['fish', 'gluten'], density: 1.15, aliases: ['worcester sauce'] }),
+  c('tamari', 'gluten-free soy sauce', 'gluteeniton soijakastike', 'other', [60, 10, 5, 0], { density: 1.15, aliases: ['tamari', 'coconut aminos'] }),
+  c('teriyaki', 'teriyaki sauce', 'teriyakikastike', 'other', [110, 5, 20, 0], { has: ['gluten'], density: 1.2, aliases: ['teriyaki', 'hoisin sauce'] }),
+  c('miso', 'miso paste', 'misotahna', 'other', [200, 12, 25, 6], { has: ['gluten'], density: 1.1, aliases: ['miso'] }),
+  c('tahini', 'tahini', 'tahini', 'other', [620, 20, 10, 55], { density: 1.05, aliases: ['seesamitahna'] }),
+  c('pesto', 'pesto', 'pesto', 'other', [450, 5, 6, 45], { has: ['dairy'], aliases: ['basil pesto'] }),
+  c('hummus', 'hummus', 'hummus', 'other', [250, 7, 12, 18], { density: 1.05 }),
+  c('curry-paste', 'curry paste', 'currytahna', 'other', [130, 2.5, 12, 7], { has: ['fish'], aliases: ['red curry paste', 'green curry paste', 'punainen currytahna'] }),
+  c('vinegar', 'vinegar', 'etikka', 'other', [20, 0, 0.6, 0], { aliases: ['white wine vinegar', 'red wine vinegar', 'apple cider vinegar', 'rice vinegar', 'balsamic vinegar', 'balsamic', 'viinietikka', 'balsamico', 'omenaviinietikka', 'riisiviinietikka'] }),
+  c('wine', 'cooking wine', 'ruokaviini', 'other', [75, 0, 1, 0], { aliases: ['white wine', 'red wine', 'dry white wine', 'valkoviini', 'punaviini'] }),
+  c('chicken-stock', 'chicken stock', 'kanaliemi', 'other', [8, 1, 0.5, 0.2], { has: ['meat', 'gluten'], aliases: ['chicken broth', 'bone broth', 'kanafondi'] }),
+  c('beef-stock', 'beef stock', 'lihaliemi', 'other', [8, 1, 0.5, 0.2], { has: ['meat', 'gluten'], aliases: ['beef broth', 'lihafondi'] }),
+  c('vegetable-stock', 'vegetable stock', 'kasvisliemi', 'other', [6, 0.3, 1, 0.1], { has: ['gluten'], aliases: ['vegetable broth', 'veggie broth', 'stock', 'broth', 'liemi', 'kasvisfondi'] }),
+  c('sun-dried-tomato', 'sun-dried tomatoes', 'aurinkokuivattu tomaatti', 'canned', [210, 5, 15, 14], { density: 0.45, aliases: ['sun dried tomato'], art: 'tomato' }),
+  c('passata', 'tomato passata', 'paseerattu tomaatti', 'canned', [32, 1.4, 5, 0.2], { aliases: ['tomato sauce', 'marinara sauce', 'marinara', 'passata', 'tomaattikastike'] }),
+  c('olives', 'olives', 'oliivit', 'canned', [150, 1, 1, 16], { density: 0.6, units: { pcs: 4 }, aliases: ['olive', 'black olives', 'kalamata olives', 'oliivi'], art: 'bilberry' }),
+  c('pickles', 'pickled gherkins', 'maustekurkku', 'canned', [25, 0.6, 5, 0.1], { units: { pcs: 35 }, aliases: ['pickles', 'pickle', 'gherkin', 'suolakurkku'], art: 'cucumber' }),
+  c('protein-powder', 'unflavoured protein powder', 'maustamaton proteiinijauhe', 'dry', [380, 80, 6, 4], { has: ['dairy', 'lactose'], density: 0.4, aliases: ['protein powder', 'vanilla protein powder', 'chocolate protein powder', 'proteiinijauhe', 'proteiinijauhetta'] }),
+  c('cinnamon', 'cinnamon', 'kaneli', 'spices', [0, 0, 0, 0], { density: 0.5, aliases: ['ground cinnamon', 'kanelia'] }),
+  c('turmeric', 'turmeric', 'kurkuma', 'spices', [0, 0, 0, 0], { density: 0.5, aliases: ['ground turmeric', 'kurkumaa'] }),
+  c('garlic-powder', 'garlic powder', 'valkosipulijauhe', 'spices', [0, 0, 0, 0], { density: 0.5, aliases: ['granulated garlic', 'valkosipulijauhetta'] }),
+  c('onion-powder', 'onion powder', 'sipulijauhe', 'spices', [0, 0, 0, 0], { density: 0.5, aliases: ['sipulijauhetta'] }),
+  c('garam-masala', 'garam masala', 'garam masala', 'spices', [0, 0, 0, 0], { density: 0.45 }),
+  c('thyme', 'dried thyme', 'kuivattu timjami', 'spices', [0, 0, 0, 0], { density: 0.2, aliases: ['thyme', 'timjami', 'timjamia'] }),
+  c('rosemary', 'dried rosemary', 'kuivattu rosmariini', 'spices', [0, 0, 0, 0], { density: 0.2, aliases: ['rosemary', 'rosmariini'] }),
+  c('bay-leaf', 'bay leaf', 'laakerinlehti', 'spices', [0, 0, 0, 0], { units: { pcs: 0.3 }, aliases: ['bay leaves', 'laakerinlehteä'] }),
+  c('nutmeg', 'ground nutmeg', 'muskottipähkinä', 'spices', [0, 0, 0, 0], { density: 0.45, aliases: ['nutmeg'] }),
+  c('cayenne', 'cayenne pepper', 'cayennepippuri', 'spices', [0, 0, 0, 0], { density: 0.45, aliases: ['cayenne'] }),
+  c('coriander-ground', 'ground coriander', 'jauhettu korianteri', 'spices', [0, 0, 0, 0], { density: 0.45 }),
+  c('italian-seasoning', 'Italian seasoning', 'italialainen yrttiseos', 'spices', [0, 0, 0, 0], { density: 0.2, aliases: ['herbes de provence', 'mixed herbs', 'yrttiseos', 'dried basil'] }),
+  c('chilli-powder', 'chilli powder', 'chilijauhe', 'spices', [0, 0, 0, 0], { density: 0.45, aliases: ['chili powder', 'chilijauhetta', 'taco seasoning', 'tacomauste'] }),
   c('water', 'water', 'vesi', 'other', [0, 0, 0, 0], { notBought: true }),
 ];
+
+/** Everyday names, mostly Finnish, that recipes use for foods above. */
+const EVERYDAY = {
+  'chicken-breast': 'broilerin rintafilee,kananfilee,broileri,kana,broilerinfilee',
+  'beef-mince': 'naudan jauheliha',
+  'salmon': 'lohi,lohta,lohifileetä',
+  'tuna-canned': 'tonnikala',
+  'prawns': 'katkarapu,jättikatkarapu',
+  'egg': 'muna,munaa,kananmunaa',
+  'quark': 'maitorahka',
+  'cottage-cheese': 'raejuusto',
+  'feta': 'fetajuusto',
+  'grated-cheese': 'juustoraaste,juusto',
+  'cream': 'ruokakerma,kerma',
+  'skyr': 'maustamaton skyr',
+  'red-lentils': 'linssi',
+  'black-beans': 'mustapapu,musta papu',
+  'white-beans': 'valkoinen papu',
+  'chickpeas': 'kikherne',
+  'garlic': 'valkosipulinkynsi,valkosipulinkynttä,valkosipulin kynsi,valkosipulin kynttä',
+  'ginger': 'inkivääri',
+  'bell-pepper': 'paprika',
+  'baby-spinach': 'pinaatti',
+  'lettuce': 'salaatti,jäävuorisalaatti,iceberg lettuce,mixed greens,mixed salad',
+  'cherry-tomato': 'minitomaatti,grape tomato',
+  'mushroom': 'sieni,siitake,shiitake mushroom',
+  'coriander': 'korianteri',
+  'bilberries': 'mustikka',
+  'raspberries': 'vadelma',
+  'lingonberries': 'puolukka',
+  'sweetcorn': 'maissi',
+  'peas': 'herne',
+  'tortilla': 'flour tortilla,wrap',
+  'oats': 'kaurahiutaleita,old fashioned oats,quick oats',
+  'basmati-rice': 'riisi',
+  'honey': 'hunajaa',
+  'sugar': 'granulated sugar,brown sugar,fariinisokeri,powdered sugar,tomusokeri',
+  'crushed-tomatoes': 'diced tomatoes,tinned tomatoes,tomato can',
+  'coconut-milk': 'kookosmaito,full fat coconut milk',
+  'olive-oil': 'extra virgin olive oil',
+  'rapeseed-oil': 'rypsiöljyä,öljy,ruokaöljy,avocado oil,sunflower oil,neutral oil,cooking oil,cooking spray',
+  'mustard': 'dijon mustard,dijon',
+  'salt': 'kosher salt,sea salt,merisuola',
+  'black-pepper': 'pippuri,white pepper,valkopippuri',
+  'smoked-paprika': 'paprikajauhe',
+  'cumin': 'jeera',
+  'chilli-flakes': 'red pepper flakes,crushed red pepper',
+  'almonds': 'slivered almond,almond flakes,mantelilastu',
+  'whey': 'heraproteiini',
+  'potato': 'perunaa',
+  'stock-cube': 'liemikuutio,bouillon cube',
+  'corn-starch': 'maizena,corn flour',
+  'spring-onion': 'green onions',
+  'wholegrain-pasta': 'whole wheat pasta',
+  'water': 'vettä,hot water,ice',
+};
 
 export const byId = new Map(CATALOGUE.map((i) => [i.id, i]));
 
@@ -122,11 +296,26 @@ export function singular(w) {
   return w.replace(/s$/, '');
 }
 
-const index = CATALOGUE.flatMap((i) => [i.name, i.nameFi, ...i.aliases].map((a) => [normalise(a), i])).sort((a, b) => b[0].length - a[0].length);
+for (const [id, names] of Object.entries(EVERYDAY)) byId.get(id).aliases.push(...names.split(','));
+
+// Proper names come first, so they win over another food's everyday name.
+const index = [(i) => [i.name, i.nameFi], (i) => i.aliases].flatMap((names) => CATALOGUE.flatMap((i) => names(i).map((a) => [normalise(a), i]))).sort((a, b) => b[0].length - a[0].length);
 const exact = new Map([...index].reverse());
 
 /** Words that turn a catalogue word into a different food: "peanut butter" is not butter. */
-const CHANGES_FOOD = new Set(['peanut', 'vegan', 'plant', 'coconut', 'soy', 'oat', 'almond', 'gluten', 'free', 'sour', 'cream', 'whipping', 'sweet', 'broth', 'stock', 'sausage', 'ham', 'bacon', 'cauliflower', 'noodle', 'flour', 'vinegar', 'chutney', 'jam', 'ketchup', 'juice', 'roll', 'cake', 'cracker', 'bread', 'milk', 'white', 'yolk', 'substitute', 'dairy', 'lactose', 'cayenne', 'jalapeno', 'sauce', 'nut', 'syrup']);
+const CHANGES_FOOD = new Set(['peanut', 'vegan', 'plant', 'coconut', 'soy', 'oat', 'almond', 'gluten', 'free', 'sour', 'cream', 'whipping', 'sweet', 'broth', 'stock', 'sausage', 'ham', 'bacon', 'cauliflower', 'noodle', 'flour', 'vinegar', 'chutney', 'jam', 'ketchup', 'juice', 'roll', 'cake', 'cracker', 'bread', 'milk', 'white', 'yolk', 'substitute', 'dairy', 'lactose', 'sauce', 'nut', 'syrup', 'powder', 'seasoning', 'extract', 'paste', 'goat', 'blue', 'brie', 'mascarpone', 'vegaaninen', 'gluteeniton', 'laktoositon', 'maidoton', 'jauho', 'keitto']);
+
+/** Finnish recipes inflect: "2 sipulia", "400 g perunaa". Allow a short ending after the word's stem. */
+function matchFinnish(n) {
+  const words = n.split(' ');
+  if (words.some((w) => CHANGES_FOOD.has(w))) return null;
+  for (const [alias, item] of index) {
+    const parts = alias.split(' ');
+    const same = (w, p) => p.length >= 4 && w.length >= p.length - 1 && w.length <= p.length + 3 && w.startsWith(p.slice(0, -1)) && /[aäeiouöytn]$/.test(w);
+    if (parts.length <= words.length && words.some((_, at) => parts.every((p, i) => words[at + i] === p || (words[at + i] && same(words[at + i], p))))) return item;
+  }
+  return null;
+}
 
 /** Find the catalogue entry for free text, or null when unsure. A wrong match gives wrong nutrition and diets. */
 export function matchIngredient(text) {
@@ -137,7 +326,9 @@ export function matchIngredient(text) {
     if (!` ${n} `.includes(` ${alias} `)) continue;
     const rest = ` ${n} `.replace(` ${alias} `, ' ').trim().split(' ').filter(Boolean);
     const known = new Set(normalise(`${item.name} ${item.aliases.join(' ')}`).split(' '));
+    // Cooked grains and beans weigh two to three times as much as the dry ones listed here.
+    if (item.category === 'dry' && rest.includes('cooked')) return null;
     return rest.some((w) => CHANGES_FOOD.has(w) && !known.has(w)) ? null : item;
   }
-  return null;
+  return matchFinnish(n);
 }

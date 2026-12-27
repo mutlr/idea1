@@ -66,14 +66,27 @@ async function start() {
   onSaveError(() => toast(t('app.saveFailed')));
   // "Share" from TikTok, Instagram or YouTube on Android opens the app here.
   const q = new URLSearchParams(location.search);
-  if (q.has('text') || q.has('url') || q.has('title')) {
-    importer.receiveShare([q.get('url'), q.get('text'), q.get('title')].filter(Boolean).join('\n'));
+  if (q.has('shared') || q.has('text')) {
+    importer.receiveShare(...await takeShare(q));
     history.replaceState(null, '', `${location.pathname}#/import`);
   } else if (!location.hash) history.replaceState(null, '', '#/discover');
   updateCount();
   window.addEventListener('hashchange', render);
   render();
   if (!persistent) toast(t('app.noStorage'));
+}
+
+/** The service worker keeps shared text and screenshots here until the app has started. */
+async function takeShare(q) {
+  if (q.has('text')) return [q.get('text')];
+  try {
+    const box = await caches.open('share-inbox');
+    const text = await (await box.match('text'))?.text() ?? '';
+    const images = [];
+    for (const key of await box.keys()) if (/\/image-\d+$/.test(key.url)) images.push(await (await box.match(key)).blob());
+    await caches.delete('share-inbox');
+    return [text, images];
+  } catch { return ['']; }
 }
 
 let installPrompt = null;

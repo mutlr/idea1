@@ -176,6 +176,16 @@ form > h2 + p { margin-top: 4px; color: var(--soft); }
 .done .what > span, .done .qty { text-decoration: line-through; color: var(--soft); font-weight: 400; }
 #items .actions { margin-top: 24px; }
 
+/* Import and prices */
+.file { position: relative; margin-top: 14px; } .file input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; } .file:focus-within { outline: 3px solid #4C8FD6; outline-offset: 2px; } .file.busy { opacity: .55; pointer-events: none; }
+#known .notice { margin: 12px 0 4px; } #known p + p { margin-top: 6px; } .hint:empty { display: none; }
+details { margin-top: 32px; border-top: 1px solid var(--line); } summary { padding: 14px 0; font-weight: 600; color: var(--navy); cursor: pointer; } details .btn { margin-top: 16px; }
+.price-btn { flex: none; min-width: 52px; max-width: 104px; min-height: 44px; padding: 4px 0 4px 10px; border: 0; background: none; color: var(--navy); font-size: 14px; font-weight: 600; line-height: 1.2; text-align: right; }
+.price-btn b { display: block; font-size: 16px; } .price-btn small { font-weight: 500; color: var(--soft); }
+.totals { margin-top: 20px; padding: 14px; border-radius: var(--r); background: var(--white); } .totals h2 { font-size: 17px; } .totals li, .prices li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); } .totals small, .prices small { display: block; color: var(--soft); font-size: 14px; } .totals b { font-size: 19px; }
+.stores { display: flex; flex-wrap: wrap; gap: 8px; } .stores .btn { flex: 1; }
+.cost { margin: 14px 0 0; } .cost small { color: var(--soft); font-size: 14px; display: block; }
+
 /* Sheets and toast */
 .sheet { width: 100%; max-width: 640px; max-height: 88dvh; margin: auto auto 0; padding: 0; border: 0; border-radius: 20px 20px 0 0; background: var(--enamel); color: var(--ink); overflow: hidden; }
 .sheet[open] { display: flex; flex-direction: column; }
