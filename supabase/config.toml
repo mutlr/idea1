@@ -1,0 +1,14 @@
+project_id = "kauha"
+
+[auth]
+site_url = "https://mutlr.github.io/idea1/"
+additional_redirect_urls = ["https://mutlr.github.io/idea1/"]
+enable_signup = true
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+
+[functions.ai-search]
+# The function checks the user's sign-in itself, because it also has to answer the browser's CORS check.
+verify_jwt = false

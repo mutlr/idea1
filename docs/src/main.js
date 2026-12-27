@@ -9,8 +9,11 @@ import * as importer from './views/import.js';
 import * as mine from './views/mine.js';
 import * as edit from './views/edit.js';
 import * as list from './views/list.js';
+import * as ai from './views/ai.js';
+import * as account from './views/account.js';
+import * as cloud from './cloud.js';
 
-const ROUTES = { discover, recipe, import: importer, mine, add: { ...mine, mount: mine.mountAdd }, edit, list };
+const ROUTES = { discover, recipe, import: importer, mine, add: { ...mine, mount: mine.mountAdd }, edit, list, ai, account };
 const TABS = [['discover', 'discover'], ['import', 'import'], ['mine', 'mine'], ['list', 'list']];
 const scroll = new Map();
 let current = null, depth = 0;
@@ -66,13 +69,22 @@ async function start() {
   onSaveError(() => toast(t('app.saveFailed')));
   // "Share" from TikTok, Instagram or YouTube on Android opens the app here.
   const q = new URLSearchParams(location.search);
-  if (q.has('shared') || q.has('text')) {
+  const signedIn = cloud.ready() ? await cloud.takeSignInLink(location.hash) : null;
+  if (signedIn !== null) {
+    // Also takes the sign-in out of the address and the history.
+    history.replaceState(null, '', `${location.pathname}#/account`);
+    toast(t(signedIn ? 'account.welcome' : 'cloud.err.link'));
+  } else if (q.has('shared') || q.has('text')) {
     importer.receiveShare(...await takeShare(q));
     history.replaceState(null, '', `${location.pathname}#/import`);
   } else if (!location.hash) history.replaceState(null, '', '#/discover');
   updateCount();
   window.addEventListener('hashchange', render);
   render();
+  if (cloud.ready()) {
+    cloud.refreshLibrary().then((changed) => { if (changed) $('#view').dispatchEvent(new Event('library')); }).catch(() => {});
+    if (cloud.session()) cloud.refreshMember().catch(() => {});
+  }
   if (!persistent) toast(t('app.noStorage'));
 }
 

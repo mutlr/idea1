@@ -76,6 +76,10 @@ await step('Every filter group works from the sheet', async () => {
   await page.locator('#filters').tap(); await page.locator('#fi').fill('kananmuna'); await page.locator('#fadd').tap(); await page.locator('dialog input[value=breakfast]').tap(); await page.waitForTimeout(200); await shot('filters');
   await page.locator('#fshow').tap(); assert.equal(await count(), 2); await page.locator('#active .chip').first().tap(); assert.equal(await count(), 3); await btn('All').tap(); assert.equal(await count(), 12);
 });
+await step('AI search and accounts say they are not switched on', async () => {
+  await page.locator('.ask').tap(); await page.locator('.notice', { hasText: 'switched on yet' }).waitFor(); await shot('ai-off'); await btn('Back').tap();
+  await page.getByRole('link', { name: 'Account' }).tap(); await page.locator('.notice', { hasText: 'switched on yet' }).waitFor(); await btn('Back').tap(); await h1('What are you cooking');
+});
 await step('Sort by protein, calories and time', async () => {
   const read = async (re) => (await page.locator('.card').allInnerTexts()).map((t) => +t.match(re)[1]);
   const asc = (a) => a.every((v, i) => !i || a[i - 1] <= v);
@@ -220,7 +224,7 @@ await step('Sharing a link or a screenshot from another app', async () => {
   await share('', (await screenshot()).toString('base64')); await page.locator('#ocr', { hasText: 'Check the text' }).waitFor({ timeout: 40000 }); assert.match(await page.locator('#caption textarea').inputValue(), /300 g tofu/);
 });
 await step('Every control is big enough to tap, on small phones too', async () => {
-  for (const w of [320, 360]) { await page.setViewportSize({ width: w, height: 700 }); for (const h of ['#/discover', '#/import', '#/mine', '#/add', '#/list', '#/recipe/sample-dill-salmon']) {
+  for (const w of [320, 360]) { await page.setViewportSize({ width: w, height: 700 }); for (const h of ['#/discover', '#/import', '#/mine', '#/add', '#/ai', '#/account', '#/list', '#/recipe/sample-dill-salmon']) {
     await go(h); await page.waitForTimeout(80); await fits(`${h} at ${w}`);
     const small = await page.$$eval('button, a, input:not([type=checkbox]):not([type=radio]), select', (els) => els.filter((e) => e.offsetParent && !e.closest('#toast')).map((e) => [e.getBoundingClientRect(), e.outerHTML.slice(0, 70)]).filter(([r]) => r.width && (r.height < 40 || r.width < 40)).map((x) => x[1])); assert.deepEqual(small, [], h); }
     if (w === 320) { await go('#/recipe/sample-turkey-meatballs'); await shot('small-recipe'); await go('#/discover'); await shot('small-discover'); } }

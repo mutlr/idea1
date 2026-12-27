@@ -7,7 +7,8 @@ import { recipeCost } from '../lib/prices.js';
 import { addRecipe } from '../lib/shopping.js';
 import { safeUrl } from '../lib/recipe.js';
 import * as store from '../store.js';
-import { library } from './discover.js';
+import { library } from '../library.js';
+import * as cloud from '../cloud.js';
 import { go, back, listChanged } from '../nav.js';
 import { $, set, badge, empty, euros, quantity, toast } from '../ui.js';
 
@@ -18,7 +19,7 @@ export function mount(root, id) {
     $('[data-back]', root).onclick = () => back();
     return;
   }
-  const own = r.source.type !== 'sample';
+  const own = r.source.type !== 'sample' && Boolean(store.getSaved(id));
   let servings = r.servings;
   const n = r.nutrition;
   const url = safeUrl(r.source.url);
@@ -37,6 +38,7 @@ export function mount(root, id) {
       <dl class="facts">${fact('calories', n.calories, 'kcal')}${fact('protein', n.protein, 'g')}${fact('carbs', n.carbs, 'g')}${fact('fat', n.fat, 'g')}</dl>
       <p class="facts-note">${t(n.estimated ? 'recipe.estimated' : 'recipe.perServing')}</p>
       <div class="actions"><button type="button" class="btn" id="save"></button><button type="button" class="btn" id="open">${icon('open')}${t('recipe.open')}</button></div>
+      ${own && cloud.member()?.editor && html`<button type="button" class="btn wide" id="publish">${icon('plus')}${t('library.add')}</button>`}
       ${tags.length > 0 && html`<p class="tags">${tags.map((x) => html`<span>${x}</span>`)}</p>`}
       <section><h2>${t('recipe.ingredients')}</h2>
         <div class="tools"><div class="stepper"><button type="button" class="icon-btn" id="less" aria-label="${t('recipe.fewer')}">${icon('minus')}</button><output id="serv"></output><button type="button" class="icon-btn" id="more" aria-label="${t('recipe.more')}">${icon('plus')}</button></div>
@@ -74,7 +76,13 @@ export function mount(root, id) {
     } else { store.saveRecipe(r); toast(t('recipe.savedToast')); }
     draw();
   };
-  $('#open', root).onclick = () => (url ? window.open(url, '_blank', 'noopener,noreferrer') : toast(t(own ? 'recipe.noOriginal' : 'recipe.noOriginalSample')));
+  $('#open', root).onclick = () => (url ? window.open(url, '_blank', 'noopener,noreferrer') : toast(t(r.source.type === 'sample' ? 'recipe.noOriginalSample' : 'recipe.noOriginal')));
+  if ($('#publish', root)) $('#publish', root).onclick = async (e) => {
+    const b = e.currentTarget;
+    b.disabled = true;
+    try { await cloud.addToLibrary(r); toast(t('library.added')); } catch (x) { console.warn(x); toast(t(`cloud.err.${x.reason === 'offline' ? 'offline' : 'failed'}`)); }
+    b.disabled = false;
+  };
   $('#add', root).onclick = () => {
     store.setShopping(addRecipe(store.shopping(), r, servings));
     listChanged();

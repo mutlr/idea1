@@ -1,7 +1,7 @@
 import { html } from '../lib/html.js';
 import { icon, logo } from '../lib/icons.js';
 import { t } from '../i18n/index.js';
-import { SAMPLES } from '../data/samples.js';
+import { library } from '../library.js';
 import { normalise } from '../data/ingredients.js';
 import { FOODS, foodsIn } from '../data/foods.js';
 import { foodArt } from '../lib/art.js';
@@ -11,8 +11,6 @@ import { $, set, card, choices, picked, empty, sheet } from '../ui.js';
 
 // Kept outside mount so coming back from a recipe restores the search.
 const state = { query: '', filters: emptyFilters(), sort: 'protein' };
-/** The library. Later, load this from a server instead of the samples. */
-export const library = () => SAMPLES;
 
 const labels = {
   minProtein: (v) => t('chip.minProtein', { v }), maxCalories: (v) => t('chip.maxCalories', { v }), minCalories: (v) => t('chip.minCalories', { v }), maxCarbs: (v) => t('chip.maxCarbs', { v }), maxTime: (v) => t('chip.maxTime', { v }),
@@ -24,12 +22,13 @@ const filterChips = (f) => Object.entries(f).filter(([key]) => key !== 'meals' &
 
 export function mount(root) {
   set(root, html`
-    <header class="top"><span class="brand">${logo}${t('app.name')}</span><button type="button" class="btn small install" data-install>${t('app.install')}</button></header>
+    <header class="top"><span class="brand">${logo}${t('app.name')}</span><span class="top-end"><button type="button" class="btn small install" data-install>${t('app.install')}</button><a class="icon-btn" href="#/account" aria-label="${t('account.title')}">${icon('user')}</a></span></header>
     <h1>${t('discover.title')}</h1>
     <form class="search" role="search"><input type="search" enterkeyhint="search" autocomplete="off" aria-label="${t('discover.search')}" placeholder="${t('discover.placeholder')}" value="${state.query}"><button class="icon-btn" aria-label="${t('discover.search')}">${icon('discover')}</button></form>
+    <a class="ask" href="#/ai">${icon('spark')}<span>${t('ai.entry')}</span><b>${t('ai.plus')}</b></a>
     <div class="row meals" role="group" aria-label="${t('browse.meals')}"><button type="button" data-meal="">${t('browse.all')}</button>${MEAL_TYPES.map((m) => html`<button type="button" data-meal="${m}">${t(`meal.${m}`)}</button>`)}</div>
     <h2 class="row-title">${t('browse.foods')}</h2>
-    <div class="row foods" role="group" aria-label="${t('browse.foods')}">${FOODS.filter((x) => library().some((r) => foodsIn(r).includes(x.id))).map((x) => html`<button type="button" data-food="${x.id}"><span>${foodArt(x.art, x.colour)}<i>${icon('check')}</i></span>${t(`food.${x.id}`)}</button>`)}</div>
+    <div class="row foods" role="group" aria-label="${t('browse.foods')}"></div>
     <div class="bar"><button type="button" class="btn small" id="filters">${icon('filter')}${t('discover.filters')}<b></b></button>
       <label class="select"><span class="sr">${t('discover.sort')}</span><select id="sort">${['protein', 'calories', 'time'].map((s) => html`<option value="${s}">${t(`sort.${s}`)}</option>`)}</select></label></div>
     <div class="active" id="active"></div>
@@ -38,6 +37,8 @@ export function mount(root) {
     <p class="note" id="note">${t('discover.sampleNote')}</p>`);
   const input = $('.search input', root), sort = $('#sort', root);
 
+  // The foods on offer follow the library, which can grow while this screen is open.
+  const drawFoods = () => set($('.foods', root), FOODS.filter((x) => library().some((r) => foodsIn(r).includes(x.id))).map((x) => html`<button type="button" data-food="${x.id}"><span>${foodArt(x.art, x.colour)}<i>${icon('check')}</i></span>${t(`food.${x.id}`)}</button>`).join(''));
   const update = () => {
     const { results, constraints, words, sort: by } = searchRecipes(library(), state.query, state.filters, state.sort);
     sort.value = by;
@@ -50,8 +51,8 @@ export function mount(root) {
     root.querySelectorAll('[data-meal]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.meal ? meals.includes(b.dataset.meal) : !meals.length));
     root.querySelectorAll('[data-food]').forEach((b) => b.setAttribute('aria-pressed', foods.includes(b.dataset.food)));
     $('#n', root).textContent = t('n.recipes', { n: results.length });
-    set($('#grid', root), results.map(card).join(''));
-    $('#note', root).hidden = !results.length;
+    set($('#grid', root), results.map((r) => card(r)).join(''));
+    $('#note', root).hidden = !results.some((r) => r.source.type === 'sample');
     $('.empty', root)?.remove();
     if (!results.length) {
       $('#grid', root).insertAdjacentHTML('afterend', empty(t('discover.none'), t('discover.noneHint'), html`<button type="button" class="btn" data-reset>${t('discover.reset')}</button>`));
@@ -85,6 +86,8 @@ export function mount(root) {
     state.sort = sort.value; update();
   };
   $('#filters', root).onclick = () => openFilters(update);
+  root.addEventListener('library', () => { drawFoods(); update(); });
+  drawFoods();
   update();
 }
 

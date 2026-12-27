@@ -57,6 +57,15 @@ body[data-view="recipe"] #nav, body[data-view="edit"] #nav { display: none; }
 .search .icon-btn { position: absolute; right: 5px; top: 5px; }
 .search span.icon-btn { pointer-events: none; }
 ::placeholder { color: #66758C; opacity: 1; }
+.top-end { display: flex; align-items: center; gap: 4px; margin-right: -10px; }
+.ask { display: flex; align-items: center; gap: 9px; min-height: 44px; margin-top: 8px; padding: 0 6px; font-weight: 600; color: var(--navy); text-decoration: none; } .ask span { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+.ask b { padding: 1px 9px; border-radius: 11px; background: var(--cloud); color: var(--ink); font-size: 13px; }
+.lead { margin-top: 8px; color: var(--soft); }
+.examples { margin-top: 18px; } .examples li { padding: 11px 0; border-bottom: 1px solid var(--line); font-weight: 500; }
+.view-ai .btn.wide, .view-account form .btn { margin-top: 14px; } .view-account form .quiet { margin-top: 6px; } #answer { margin-top: 28px; } #answer .grid { margin-top: 14px; }
+.card-reason { margin-top: 6px; font-size: 15px; line-height: 1.3; }
+.plan { margin: 18px 0 14px; padding: 16px; border-radius: var(--r); background: var(--white); } .plan p { margin-top: 3px; } .plan .btn { margin-top: 14px; }
+.stack { flex-direction: column; margin-top: 22px; } #publish { margin-top: 10px; }
 .row { display: flex; gap: 8px; margin: 0 calc(var(--pad) * -1); padding: 4px var(--pad); overflow-x: auto; scrollbar-width: none; }
 .meals { margin-top: 12px; }
 .meals button { flex: none; min-height: 44px; padding: 0 15px; border: 1.5px solid var(--line); border-radius: 22px; background: var(--white); font-size: 16px; font-weight: 600; color: var(--navy); }

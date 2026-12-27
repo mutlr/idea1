@@ -31,7 +31,7 @@ export function mount(root) {
     const found = all.filter((r) => matchesText(r, state.query));
     const [order, of] = GROUPS[state.group];
     set($('#groups', root), found.length ? order.map((g) => [g, found.filter((r) => of(r).includes(g))]).filter(([, rs]) => rs.length).map(([g, rs]) => html`
-      <section class="group"><h2>${g === 'ungrouped' ? t(`mine.ungrouped.${state.group}`) : t(`${state.group}.${g}`)} <small>${rs.length}</small></h2><ul class="grid">${rs.map(card)}</ul></section>`).join('')
+      <section class="group"><h2>${g === 'ungrouped' ? t(`mine.ungrouped.${state.group}`) : t(`${state.group}.${g}`)} <small>${rs.length}</small></h2><ul class="grid">${rs.map((r) => card(r))}</ul></section>`).join('')
       : empty(t('mine.none', { q: state.query }), ''));
   };
   $('.segment', root).onclick = (e) => { const g = e.target.dataset.group; if (g) { state.group = g; draw(); } };

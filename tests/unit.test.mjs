@@ -206,3 +206,29 @@ test('import server: only recipe data, only the app, only public pages', async (
     assert.equal((await ask('https://site.fi/r', 'https://evil.example')).status, 403); assert.equal((await ask('https://site.fi/private/x')).status, 403); assert.equal((await ask('http://127.0.0.1/')).status, 400); assert.equal((await ask('https://site.fi/hop')).status, 502);
   } finally { globalThis.fetch = real; }
 });
+test('AI search server: who may ask, and what comes back', async () => {
+  const { handle } = await import('../supabase/functions/ai-search/handler.js');
+  const calls = []; let verdict = 'ok', answer = {}, ai = 200;
+  const json = (b, status = 200) => new Response(JSON.stringify(b), { status });
+  const net = async (url, o = {}) => {
+    calls.push([url, o]);
+    if (url.endsWith('/user')) return o.headers.authorization === 'Bearer good' ? json({ id: 'u1' }) : json({}, 401);
+    if (url.includes('/rpc/')) return json(verdict);
+    if (url.includes('/library_recipes')) return json([{ id: 'x1', data: { title: 'Tofu video', ingredients: [{ name: 'tofu' }, null], nutrition: { protein: 30 }, steps: ['SECRET STEP'] } }]);
+    return json({ candidates: [{ content: { parts: [{ text: 'thinking', thought: true }, { text: JSON.stringify(answer) }] } }] }, ai);
+  };
+  const post = async (body, token = 'good', config = {}) => { const r = await handle(new Request('https://s/f', { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: JSON.stringify(body) }), { url: 'https://db', publicKey: 'pub', secretKey: 'sec', aiKey: 'AI', ...config }, net); return [r.status, await r.json()]; };
+  const ask = { query: 'tofu', recipes: [{ id: 'own', title: 'Mine', steps: ['PRIVATE'], ingredients: ['egg'] }, null, 5] };
+  assert.deepEqual(await post(ask, 'bad'), [401, { error: 'signin' }]);
+  assert.deepEqual(await post({ query: ' ' }), [400, { error: 'query' }]);
+  assert.deepEqual(await post(ask, 'good', { aiKey: '' }), [503, { error: 'setup' }]);
+  verdict = 'plan'; assert.deepEqual(await post(ask), [403, { error: 'plan' }]); verdict = 'limit'; assert.deepEqual(await post(ask), [429, { error: 'limit' }]);
+  assert.ok(!calls.some(([u]) => u.includes('googleapis')), 'the AI is never paid for without a plan');
+  verdict = 'ok'; answer = { results: [{ n: 1, reason: 'Has tofu' }, { n: 1, reason: 'again' }, { n: 99, reason: 'invented' }, { n: 0, reason: 'x'.repeat(900) }] };
+  const [status, { results }] = await post(ask);
+  assert.equal(status, 200); assert.deepEqual(results.map((r) => r.id), ['lib-x1', 'own']); assert.equal(results[1].reason.length, 160);
+  const sent = calls.at(-1)[1].body; assert.ok(sent.includes('Tofu video') && !/SECRET|PRIVATE/.test(sent));
+  answer = 'nonsense'; assert.deepEqual((await post(ask))[1], { results: [] });
+  ai = 500; assert.deepEqual(await post(ask), [502, { error: 'failed' }]);
+  const pre = await handle(new Request('https://s/f', { method: 'OPTIONS' }), {}, net); assert.equal(pre.status, 204); assert.equal(pre.headers.get('access-control-allow-origin'), 'https://mutlr.github.io');
+});

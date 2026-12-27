@@ -1,12 +1,13 @@
 # Kauha
 
-A mobile-first recipe app that installs on Android from Chrome. No framework and no server: `docs/` is the whole app, and GitHub Pages serves it as is.
+A mobile-first recipe app that installs on Android from Chrome. No framework: `docs/` is the whole app, and GitHub Pages serves it as is. Everything except accounts, Plus and the shared library works without a server.
 
 ## Commands
 
 - `npm start`: preview at http://localhost:8080/kauha/
 - `npm test`: logic tests
 - `npm install && npx playwright install chromium && npm run test:phone`: every feature on a phone-sized screen, including offline
+- `npm run test:sql`: who may do what in the database
 - `npm run build`: run after **every** change in `docs/`. It refreshes the offline file list and version, which is how installed phones learn there is an update.
 
 ## How imports work
@@ -24,6 +25,26 @@ Everything is in `docs/src/importer.js`. Only public interfaces are used, only w
 
 `server/worker.js` reads the recipe data that a site publishes in its page, obeys robots.txt, stores nothing, and answers only `APP_ORIGIN`. To run it on Cloudflare's free plan: in Workers & Pages choose Create application, import this Git repository, name it `kauha-import` and set the root directory to `server`. Deploy, then put its address in the app under Import, Import settings.
 
+## Accounts, Plus and AI search
+
+Free for everyone: search by rules, meals, foods and filters. Plus adds AI search (`docs/src/views/ai.js`). The server side is in `supabase/`; the app side is `docs/src/cloud.js`. Until `docs/src/config.js` is filled in, the app says that AI search isn't switched on.
+
+1. Create a Supabase project, then run `supabase link`, `supabase db push`, `supabase config push` and `supabase functions deploy ai-search`.
+2. Store a Gemini API key, from a paid account, as the function secret `GEMINI_API_KEY`. Optional: `GEMINI_MODEL`, `AI_DAILY_LIMIT` (30), `APP_ORIGIN`.
+3. Put the project address and the **publishable** key in `docs/src/config.js`, and run `npm run build`.
+4. Sign in once in the app, then make yourself a member and an editor in the SQL editor:
+
+```sql
+insert into memberships (user_id, plan, editor) select id, 'plus', true from auth.users where email = 'you@example.com'
+on conflict (user_id) do update set plan = 'plus', editor = true;
+```
+
+- **Library:** an editor's own recipes get an "Add to the shared library" button. Add only recipes whose creator agreed. Everyone can then filter them, and AI search includes them.
+- **Payments:** the payment provider's webhook should write `memberships` with the secret key. The app can only read it.
+- **Email:** Supabase's built-in email only reaches members of the Supabase team, 2 an hour. Set up custom SMTP before others sign in, and add `{{ .Token }}` to the templates for codes.
+- **Size:** the function reads the newest 300 library recipes per search. Past that, narrow them down in SQL first.
+- **YouTube:** its API rules forbid using API data to create new data, and charging for watching its embedded player. Don't fill the library or feed the AI from the YouTube API.
+
 ## Prices
 
 The user types prices per store (`docs/src/lib/prices.js`). Totals always say how many items they cover. A store feed can add the same records with `source: 'feed'`. Do not scrape the stores: their terms or database rights stand in the way.
@@ -34,8 +55,8 @@ The user types prices per store (`docs/src/lib/prices.js`). Totals always say ho
 | --- | --- |
 | Store price feeds | `addPrice` records, joined on `priceKey` (the ingredient's `catalogueId`) |
 | Finnish interface | Add `docs/src/i18n/fi.js` with the keys of `en.js`, and register it in `i18n/index.js`. Ingredient names already switch |
-| Login and sync | Replace `load` and `put` in `docs/src/store.js` |
-| A larger library | `library()` in `docs/src/views/discover.js` |
+| Sync between phones | Accounts exist. Replace `load` and `put` in `docs/src/store.js` |
+| Payments | A webhook that writes `memberships` |
 
 ## Ingredient record
 

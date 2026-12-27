@@ -8,9 +8,10 @@ export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 export const set = (el, content) => { el.innerHTML = String(content); };
 
-export const badge = (r) => (r.source.type === 'sample' ? html`<span class="badge">${t('badge.sample')}</span>` : r.source.demo ? html`<span class="badge demo">${t('badge.demo')}</span>` : '');
+const isShared = (r) => r.id.startsWith('lib-');
+export const badge = (r) => (isShared(r) && /^(youtube|tiktok|instagram)$/.test(r.source.platform) ? html`<span class="badge">${t(`platform.${r.source.platform}`)}</span>` : r.source.type === 'sample' ? html`<span class="badge">${t('badge.sample')}</span>` : r.source.demo ? html`<span class="badge demo">${t('badge.demo')}</span>` : '');
 
-export function card(r) {
+export function card(r, reason = '') {
   const n = r.nutrition;
   return html`<li><a class="card" href="#/recipe/${r.id}">
     <span class="card-art">${recipeArt(r)}${badge(r)}</span>
@@ -18,6 +19,7 @@ export function card(r) {
     ${r.creator.name && html`<span class="card-by">${r.creator.name}</span>`}
     ${n.protein != null && html`<span class="card-protein">${t('n.protein', { n: n.protein })}</span>`}
     <span class="card-meta">${[n.calories != null && t('n.kcal', { n: n.calories }), r.timeMinutes && t('n.min', { n: r.timeMinutes })].filter(Boolean).join(' · ')}</span>
+    ${typeof reason === 'string' && reason && html`<span class="card-reason">${reason}</span>`}
   </a></li>`;
 }
 

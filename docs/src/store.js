@@ -5,7 +5,7 @@
 import { makeRecipe } from './lib/recipe.js';
 
 const DB = 'kauha', VERSION = 1;
-const state = { saved: new Map(), shopping: [], prices: [], settings: { system: 'metric', youtubeKey: '', importServer: '' }, draft: null };
+const state = { saved: new Map(), shopping: [], prices: [], shared: [], settings: { system: 'metric', youtubeKey: '', importServer: '', session: null, member: null, signingIn: '' }, draft: null };
 let db = null;
 export let persistent = true;
 
@@ -21,13 +21,14 @@ export async function load() {
     db = await wrap(open);
     db.onversionchange = () => db.close();
     const tx = db.transaction(['recipes', 'kv']);
-    const [recipes, shopping, settings, draft, prices] = await Promise.all([
-      wrap(tx.objectStore('recipes').getAll()), ...['shopping', 'settings', 'draft', 'prices'].map((k) => wrap(tx.objectStore('kv').get(k)))]);
+    const [recipes, shopping, settings, draft, prices, shared] = await Promise.all([
+      wrap(tx.objectStore('recipes').getAll()), ...['shopping', 'settings', 'draft', 'prices', 'shared'].map((k) => wrap(tx.objectStore('kv').get(k)))]);
     recipes.forEach((r) => state.saved.set(r.id, makeRecipe(r)));
     if (shopping) state.shopping = shopping;
     if (settings) Object.assign(state.settings, settings);
     state.draft = draft ?? null;
     if (prices) state.prices = prices;
+    if (shared) state.shared = shared.map(makeRecipe);
   } catch (e) { console.error('Storage unavailable', e); db = null; persistent = false; }
 }
 let onError = () => {};
@@ -60,6 +61,9 @@ export const settings = () => state.settings;
 export function setSetting(k, v) { state.settings = { ...state.settings, [k]: v }; return put('kv', (s) => s.put(state.settings, 'settings')); }
 export const prices = () => state.prices;
 export function setPrices(list) { state.prices = list; return put('kv', (s) => s.put(list, 'prices')); }
+/** The shared library as last fetched. */
+export const shared = () => state.shared;
+export function setShared(list) { state.shared = list; return put('kv', (s) => s.put(list, 'shared')); }
 /** The recipe being edited, kept so leaving the app does not lose it. */
 export const draft = () => state.draft;
 export function setDraft(d) { state.draft = d; return put('kv', (s) => (d ? s.put(d, 'draft') : s.delete('draft'))); }
