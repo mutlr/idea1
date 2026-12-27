@@ -55,7 +55,15 @@ await step('Plain-English search with removable chips', async () => {
   await page.locator('#active .chip', { hasText: 'Breakfast' }).tap(); assert.ok(await count() > 2);
   await page.locator('.search input').fill('unicorn steak'); await page.locator('.empty').waitFor(); await shot('noresults');
   await btn('Clear search and filters').tap(); assert.equal(await count(), 12);
-  await page.locator('.tries button').first().tap(); assert.equal(await count(), 2); await page.locator('.search input').fill('');
+});
+await step('Tap meals and foods to browse', async () => {
+  const names = () => page.locator('.card-title').allInnerTexts(); const food = (n) => page.locator(`[data-food=${n}]`);
+  await btn('Breakfast').tap(); assert.equal(await count(), 3); await btn('Dessert').tap(); assert.equal(await count(), 4); await btn('All').tap(); assert.equal(await count(), 12);
+  await food('chicken').tap(); assert.equal(await count(), 2); await food('fish').tap(); assert.equal(await count(), 5); await page.waitForTimeout(150); await shot('foods');
+  await btn('Lunch').tap(); assert.equal(await count(), 3); await page.locator('.card').first().tap(); await btn('Back').tap(); await h1('What are you cooking'); assert.equal(await count(), 3); assert.equal(await food('fish').getAttribute('aria-pressed'), 'true');
+  await btn('All').tap(); await food('chicken').tap(); await food('fish').tap(); await food('egg').tap(); assert.ok(!(await names()).some((n) => /meatballs/.test(n))); assert.equal(await count(), 2);
+  await btn('Dessert').tap(); await page.locator('.empty').waitFor(); await btn('Clear search and filters').tap(); assert.equal(await count(), 12); assert.equal(await btn('All').getAttribute('aria-pressed'), 'true');
+  for (const b of await page.locator('[data-food]').all()) { await b.tap(); assert.ok(await count() > 0); await b.tap(); }
 });
 await step('Every filter group works from the sheet', async () => {
   const cases = [['minProtein', '20', 11], ['minProtein', '30', 10], ['minProtein', '40', 7], ['minProtein', '50', 3], ['maxCalories', '400', 4], ['maxTime', '10', 3], ['meals', 'dessert', 1], ['cuisines', 'finnish', 4], ['diets', 'vegan', 2]];
@@ -66,7 +74,7 @@ await step('Every filter group works from the sheet', async () => {
     await page.locator('#filters').tap(); await page.locator('#fclear').tap(); await page.locator('#fshow').tap(); assert.equal(await count(), 12);
   }
   await page.locator('#filters').tap(); await page.locator('#fi').fill('kananmuna'); await page.locator('#fadd').tap(); await page.locator('dialog input[value=breakfast]').tap(); await page.waitForTimeout(200); await shot('filters');
-  await page.locator('#fshow').tap(); assert.equal(await count(), 2); await page.locator('#active .chip').first().tap(); await page.locator('#active .chip').first().tap(); assert.equal(await count(), 12);
+  await page.locator('#fshow').tap(); assert.equal(await count(), 2); await page.locator('#active .chip').first().tap(); assert.equal(await count(), 3); await btn('All').tap(); assert.equal(await count(), 12);
 });
 await step('Sort by protein, calories and time', async () => {
   const read = async (re) => (await page.locator('.card').allInnerTexts()).map((t) => +t.match(re)[1]);

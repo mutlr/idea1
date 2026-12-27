@@ -57,8 +57,17 @@ body[data-view="recipe"] #nav, body[data-view="edit"] #nav { display: none; }
 .search .icon-btn { position: absolute; right: 5px; top: 5px; }
 .search span.icon-btn { pointer-events: none; }
 ::placeholder { color: #66758C; opacity: 1; }
-.tries { display: flex; gap: 8px; margin: 12px calc(var(--pad) * -1) 0; padding: 0 var(--pad); overflow-x: auto; scrollbar-width: none; }
-.tries button { flex: none; min-height: 44px; padding: 0 14px; border: 0; border-radius: 22px; background: var(--wash); color: var(--navy); font-size: 15px; font-weight: 500; }
+.row { display: flex; gap: 8px; margin: 0 calc(var(--pad) * -1); padding: 4px var(--pad); overflow-x: auto; scrollbar-width: none; }
+.meals { margin-top: 12px; }
+.meals button { flex: none; min-height: 44px; padding: 0 15px; border: 1.5px solid var(--line); border-radius: 22px; background: var(--white); font-size: 16px; font-weight: 600; color: var(--navy); }
+.meals button[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: #fff; }
+.row-title { margin-top: 14px; font-size: 17px; }
+.foods { gap: 6px; padding-top: 8px; }
+.foods button { flex: none; width: 76px; padding: 0; border: 0; background: none; font-size: 14px; font-weight: 500; line-height: 1.15; }
+.foods span { position: relative; display: block; width: 64px; height: 64px; margin: 0 auto 6px; border-radius: 50%; }
+.foods svg:not(.icon) { display: block; width: 100%; height: 100%; }
+.foods i { position: absolute; right: -4px; bottom: -2px; display: none; place-items: center; width: 24px; height: 24px; border: 2px solid var(--enamel); border-radius: 50%; background: var(--navy); color: #fff; } .foods i .icon { width: 14px; height: 14px; stroke-width: 3; }
+.foods button[aria-pressed="true"] { font-weight: 700; color: var(--navy); } .foods button[aria-pressed="true"] span { box-shadow: 0 0 0 2px var(--enamel), 0 0 0 5px var(--navy); } .foods button[aria-pressed="true"] i { display: grid; }
 .bar { display: flex; justify-content: space-between; gap: 10px; margin: 14px 0 0; }
 .bar b { font-weight: 700; } .bar b:empty { display: none; }
 .bar b { min-width: 21px; border-radius: 11px; background: var(--lingon); color: #fff; font-size: 13px; line-height: 21px; }

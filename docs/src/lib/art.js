@@ -64,6 +64,25 @@ const SAUCES = [ // what fills the bowl, first match wins
 
 const isBread = (a) => a === 'bread' || a === 'flatbread';
 
+/** A small round picture of one food, for browsing. */
+export function foodArt(piece, colour) {
+  let inside = '';
+  if (piece === 'rice') {
+    const rnd = seeded('rice');
+    for (let k = 0; k < 60; k++) inside += `<ellipse cx="0" cy="0" rx="4.6" ry="1.9" fill="${k % 3 ? '#FFFDF4' : '#EDE4C8'}" transform="translate(${(rnd() * 56 - 28).toFixed(1)} ${(rnd() * 40 - 18).toFixed(1)}) rotate(${(rnd() * 180) | 0})"/>`;
+  } else if (piece === 'pasta') {
+    for (let k = 0; k < 8; k++) inside += `<circle r="${6 + k * 3.4}" fill="none" stroke="${k % 2 ? '#FBE0A2' : '#EDC36F'}" stroke-width="3.8" stroke-linecap="round" stroke-dasharray="${20 + k * 14} ${5 + k * 2}" transform="rotate(${k * 67})"/>`;
+  } else {
+    const { n, s = 0, d } = PIECES[piece];
+    const count = Math.min(n, 9), spread = count === 1 ? 0 : Math.max(s, 15);
+    for (let j = 0; j < count; j++) {
+      const r = spread * Math.sqrt((j + 0.5) / count), a = j * 2.4 + 0.6;
+      inside += `<g transform="translate(${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}) rotate(${piece === 'bread' ? -12 + j * 20 : (j * 47) % 70 - 30})">${d()}</g>`;
+    }
+  }
+  return trusted(`<svg viewBox="-42 -42 84 84" aria-hidden="true"><circle r="42" fill="${COLOURS[colour]}"/>${inside}</svg>`);
+}
+
 export function recipeArt(recipe) {
   const rnd = seeded(recipe.title + recipe.id.slice(0, 14));
   const bg = COLOURS[recipe.colour] ?? COLOURS[names[Math.floor(seeded(recipe.title || 'x')() * names.length)]];

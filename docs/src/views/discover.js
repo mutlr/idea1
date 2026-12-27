@@ -3,6 +3,8 @@ import { icon, logo } from '../lib/icons.js';
 import { t } from '../i18n/index.js';
 import { SAMPLES } from '../data/samples.js';
 import { normalise } from '../data/ingredients.js';
+import { FOODS, foodsIn } from '../data/foods.js';
+import { foodArt } from '../lib/art.js';
 import { searchRecipes, emptyFilters } from '../lib/search.js';
 import { CUISINES, DIETS, MEAL_TYPES } from '../lib/recipe.js';
 import { $, set, card, choices, picked, empty, sheet } from '../ui.js';
@@ -17,14 +19,17 @@ const labels = {
   exclude: (v) => t('chip.exclude', { v }), ingredients: (v) => t('chip.ingredient', { v }), word: (v) => t('chip.word', { v }), sort: (v) => t('chip.sort', { v: t(`sort.${v}`).toLowerCase() }),
   meal: (v) => t(`meal.${v}`), meals: (v) => t(`meal.${v}`), cuisine: (v) => t(`cuisine.${v}`), cuisines: (v) => t(`cuisine.${v}`), diet: (v) => t(`diet.${v}`), diets: (v) => t(`diet.${v}`),
 };
-const filterChips = (f) => Object.entries(f).flatMap(([key, v]) => (Array.isArray(v) ? v.map((x) => ({ key, value: x })) : v == null ? [] : [{ key, value: v }]));
+// Meals and foods show their own state in the browse rows, so they need no chip.
+const filterChips = (f) => Object.entries(f).filter(([key]) => key !== 'meals' && key !== 'foods').flatMap(([key, v]) => (Array.isArray(v) ? v.map((x) => ({ key, value: x })) : v == null ? [] : [{ key, value: v }]));
 
 export function mount(root) {
   set(root, html`
     <header class="top"><span class="brand">${logo}${t('app.name')}</span><button type="button" class="btn small install" data-install>${t('app.install')}</button></header>
     <h1>${t('discover.title')}</h1>
     <form class="search" role="search"><input type="search" enterkeyhint="search" autocomplete="off" aria-label="${t('discover.search')}" placeholder="${t('discover.placeholder')}" value="${state.query}"><button class="icon-btn" aria-label="${t('discover.search')}">${icon('discover')}</button></form>
-    <div class="tries">${['try1', 'try2', 'try3'].map((k) => html`<button type="button" data-try="${t(`discover.${k}`)}">${t(`discover.${k}`)}</button>`)}</div>
+    <div class="row meals" role="group" aria-label="${t('browse.meals')}"><button type="button" data-meal="">${t('browse.all')}</button>${MEAL_TYPES.map((m) => html`<button type="button" data-meal="${m}">${t(`meal.${m}`)}</button>`)}</div>
+    <h2 class="row-title">${t('browse.foods')}</h2>
+    <div class="row foods" role="group" aria-label="${t('browse.foods')}">${FOODS.filter((x) => library().some((r) => foodsIn(r).includes(x.id))).map((x) => html`<button type="button" data-food="${x.id}"><span>${foodArt(x.art, x.colour)}<i>${icon('check')}</i></span>${t(`food.${x.id}`)}</button>`)}</div>
     <div class="bar"><button type="button" class="btn small" id="filters">${icon('filter')}${t('discover.filters')}<b></b></button>
       <label class="select"><span class="sr">${t('discover.sort')}</span><select id="sort">${['protein', 'calories', 'time'].map((s) => html`<option value="${s}">${t(`sort.${s}`)}</option>`)}</select></label></div>
     <div class="active" id="active"></div>
@@ -41,7 +46,9 @@ export function mount(root) {
     $('#active', root).onclick = (e) => { const b = e.target.closest('[data-i]'); if (b) remove(chips[b.dataset.i]); };
     const n = filterChips(state.filters).length;
     $('#filters b', root).textContent = n || '';
-    $('.tries', root).hidden = Boolean(state.query);
+    const { meals, foods } = state.filters;
+    root.querySelectorAll('[data-meal]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.meal ? meals.includes(b.dataset.meal) : !meals.length));
+    root.querySelectorAll('[data-food]').forEach((b) => b.setAttribute('aria-pressed', foods.includes(b.dataset.food)));
     $('#n', root).textContent = t('n.recipes', { n: results.length });
     set($('#grid', root), results.map(card).join(''));
     $('#note', root).hidden = !results.length;
@@ -65,7 +72,13 @@ export function mount(root) {
 
   input.oninput = () => { state.query = input.value; update(); };
   $('.search', root).onsubmit = (e) => { e.preventDefault(); input.blur(); };
-  $('.tries', root).onclick = (e) => { const b = e.target.closest('[data-try]'); if (b) { state.query = input.value = b.dataset.try; update(); } };
+  const flip = (key, value) => {
+    const v = state.filters[key];
+    state.filters = { ...state.filters, [key]: !value ? [] : v.includes(value) ? v.filter((x) => x !== value) : [...v, value] };
+    update();
+  };
+  $('.meals', root).onclick = (e) => { const b = e.target.closest('[data-meal]'); if (b) flip('meals', b.dataset.meal); };
+  $('.foods', root).onclick = (e) => { const b = e.target.closest('[data-food]'); if (b) flip('foods', b.dataset.food); };
   sort.onchange = () => {
     // Choosing a sort by hand overrides one written in the search.
     searchRecipes([], state.query, state.filters).constraints.filter((c) => c.key === 'sort').forEach((c) => remove({ ...c, from: 'query' }));

@@ -1,5 +1,6 @@
 /** Plain-English search. Rules only: no network and no AI, so it works offline. */
 import { normalise, byId } from '../data/ingredients.js';
+import { foodsIn } from '../data/foods.js';
 import { CUISINES, MEAL_TYPES } from './recipe.js';
 
 export const HIGH_PROTEIN = 30, LOW_CALORIE = 450, LOW_CARB = 30, QUICK = 30;
@@ -71,7 +72,7 @@ const ingredientText = (r) => normalise(r.ingredients.flatMap((i) => [i.name, i.
 /** Each word must start a word in the recipe, so "tom" finds tomato but "ham" does not find champignon. */
 export const matchesText = (r, text) => normalise(text).split(' ').filter(Boolean).every((w) => ` ${textOf(r)}`.includes(` ${w}`));
 
-export const emptyFilters = () => ({ minProtein: null, maxCalories: null, maxTime: null, meals: [], cuisines: [], diets: [], ingredients: [] });
+export const emptyFilters = () => ({ minProtein: null, maxCalories: null, maxTime: null, meals: [], foods: [], cuisines: [], diets: [], ingredients: [] });
 
 export function searchRecipes(recipes, query, filters, sort = 'protein') {
   const { constraints, words } = parseQuery(query);
@@ -86,6 +87,7 @@ export function searchRecipes(recipes, query, filters, sort = 'protein') {
       && low(n.calories, [filters.maxCalories, ...has('maxCalories')]) && high(n.calories, has('minCalories'))
       && low(n.carbs, has('maxCarbs')) && low(r.timeMinutes, [filters.maxTime, ...has('maxTime')])
       && any(filters.meals, r.mealTypes) && any(has('meal'), r.mealTypes)
+      && any(filters.foods, foodsIn(r))
       && any(filters.cuisines, [r.cuisine]) && any(has('cuisine'), [r.cuisine])
       && [...filters.diets, ...has('diet')].every((d) => r.diets.includes(d))
       && filters.ingredients.every((i) => ` ${ingredientText(r)}`.includes(` ${normalise(i)}`))

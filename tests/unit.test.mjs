@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SAMPLES } from '../docs/src/data/samples.js';
+import { FOODS } from '../docs/src/data/foods.js';
 import { CATALOGUE, CATEGORIES, matchIngredient } from '../docs/src/data/ingredients.js';
 import { searchRecipes, emptyFilters, parseQuery } from '../docs/src/lib/search.js';
 import { display, convertTemperatures } from '../docs/src/lib/units.js';
@@ -20,6 +21,7 @@ const titles = (r) => r.map((x) => x.title);
 test('catalogue is consistent', () => {
   assert.equal(new Set(CATALOGUE.map((c) => c.id)).size, CATALOGUE.length);
   for (const c of CATALOGUE) { assert.ok(CATEGORIES.includes(c.category)); assert.ok(c.nameFi); assert.equal(matchIngredient(c.name)?.id, c.id); assert.equal(matchIngredient(c.nameFi)?.id, c.id); }
+  for (const f of FOODS) { assert.ok(en[`food.${f.id}`]); for (const id of f.ids) assert.ok(CATALOGUE.some((c) => c.id === id), id); }
   for (const c of CATEGORIES) assert.ok(en[`cat.${c}`]);
 });
 test('12 samples, 3+ creators, every ingredient complete and counted', () => {
