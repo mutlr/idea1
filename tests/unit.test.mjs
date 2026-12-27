@@ -239,3 +239,9 @@ test('a list pasted without its title keeps its first ingredient', () => {
   assert.equal(r.title, ''); assert.deepEqual(r.ingredients.map((i) => i.catalogueId), ['tofu', 'basmati-rice']);
   assert.equal(parseRecipeText('15 minute pasta\n200 g pasta').title, '15 minute pasta');
 });
+
+test('a user name above the caption is the creator, not the title', () => {
+  const r = parseRecipeText('cook.tester\nCreamy salmon pasta\nIngredients:\n300 g salmon fillet');
+  assert.equal(r.title, 'Creamy salmon pasta'); assert.equal(r.creator.name, '@cook.tester');
+  assert.equal(parseRecipeText('porridge\n2 dl oats').title, 'porridge');
+});

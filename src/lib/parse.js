@@ -87,10 +87,12 @@ export function parseRecipeText(text) {
   const labelled = raw.match(/(?:total(?: time)?|time|ready in|takes)\s*:?\s*(?:(\d+)\s*(?:h|hrs?|hours?)\s*)?(?:(\d+)\s*min)?/i);
   let time = labelled && (labelled[1] || labelled[2]) ? (+labelled[1] || 0) * 60 + (+labelled[2] || 0) : null;
 
-  const handle = raw.match(/(?:^|[\s(])@([\w.]{2,30})/)?.[1]?.replace(/\.$/, '') ?? '';
+  // A screenshot of a caption starts with the creator's user name: "cook.tester".
+  const user = raw.trim().match(/^(?=[a-z0-9._]*[._])[a-z0-9][a-z0-9._]{2,29}(?=\n)/)?.[0] ?? '';
+  const handle = raw.match(/(?:^|[\s(])@([\w.]{2,30})/)?.[1]?.replace(/\.$/, '') || user;
   const by = raw.match(/^(?:recipe\s+)?by:?\s+([^\n@]{2,40})$/im)?.[1]?.trim() ?? '';
 
-  const lines = raw.split('\n').map((l) => l.trim()).filter((l) => l && !/^(#[\p{L}\p{N}_]+\s*)+$/u.test(l));
+  const lines = raw.trim().slice(user.length).split('\n').map((l) => l.trim()).filter((l) => l && !/^(#[\p{L}\p{N}_]+\s*)+$/u.test(l));
   let title = '', mode = null;
   const ings = [], steps = [], loose = [];
   const meta = (l) => /^(?:serves|servings?|makes|portions?|time|total|ready in|takes|prep|cook time|recipe by|by)\b\s*:?\s*[\d@a-z]/i.test(l) && l.length < 60 && !STEP_VERB.test(l) || /^@[\w.]+$/.test(l) || /^https?:/.test(l);

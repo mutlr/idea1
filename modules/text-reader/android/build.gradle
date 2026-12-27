@@ -6,7 +6,7 @@ group = 'app.textreader'
 version = '1.0.0'
 android {
   namespace "app.textreader"
-  defaultConfig { versionCode 1; versionName "1.0.0" }
+  defaultConfig { versionCode 1; versionName "1.0.0"; consumerProguardFiles "consumer-rules.pro" }
 }
 dependencies {
   // The model is inside the app, so reading works offline from the first time.
