@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { serve } from '../tools/serve.mjs';
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
 const PORT = 8099, URL0 = `http://localhost:${PORT}/kauha/`, SHOTS = process.env.SHOTS;
-let server = await serve(PORT);
+let server = await serve(PORT, { '/src/config.js': "export default { url: '', key: '' };" });
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36' });
 const cors = { 'access-control-allow-origin': '*' };
