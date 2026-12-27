@@ -1,0 +1,10 @@
+[
+    {
+        "merged": "app.textreader.text-reader-release-20:/layout-watch-v20/abc_alert_dialog_title_material.xml",
+        "source": "app.textreader.text-reader-appcompat-1.6.1-9:/layout-watch-v20/abc_alert_dialog_title_material.xml"
+    },
+    {
+        "merged": "app.textreader.text-reader-release-20:/layout-watch-v20/abc_alert_dialog_button_bar_material.xml",
+        "source": "app.textreader.text-reader-appcompat-1.6.1-9:/layout-watch-v20/abc_alert_dialog_button_bar_material.xml"
+    }
+]

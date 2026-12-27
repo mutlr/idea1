@@ -1,0 +1,14 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+group = 'app.textreader'
+version = '1.0.0'
+android {
+  namespace "app.textreader"
+  defaultConfig { versionCode 1; versionName "1.0.0" }
+}
+dependencies {
+  // The model is inside the app, so reading works offline from the first time.
+  implementation "com.google.mlkit:text-recognition:16.0.1"
+}

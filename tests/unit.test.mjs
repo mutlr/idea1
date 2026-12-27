@@ -1,19 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SAMPLES } from '../docs/src/data/samples.js';
-import { FOODS } from '../docs/src/data/foods.js';
-import { CATALOGUE, CATEGORIES, matchIngredient } from '../docs/src/data/ingredients.js';
-import { searchRecipes, emptyFilters, parseQuery } from '../docs/src/lib/search.js';
-import { display, convertTemperatures } from '../docs/src/lib/units.js';
-import { parseIngredientLine as line, parseRecipeText, parseNumber } from '../docs/src/lib/parse.js';
-import { addItem, addRecipe, toggle, editItem } from '../docs/src/lib/shopping.js';
-import { suggestDiets, ingredient, estimateNutrition } from '../docs/src/lib/recipe.js';
-import { checkLink, importFromLink, importFromCaption, youtubeId } from '../docs/src/importer.js';
-import { addPrice, cheapest, cost, isOld, recipeCost, storeTotals } from '../docs/src/lib/prices.js';
-import { joinWrapped } from '../docs/src/lib/ocr.js';
-import { minutes } from '../docs/src/lib/web-recipe.js';
-import server, { findRecipe, isPublic, robotsCheck } from '../server/worker.js';
-import en from '../docs/src/i18n/en.js';
+import { SAMPLES } from '../src/data/samples.js';
+import { FOODS } from '../src/data/foods.js';
+import { CATALOGUE, CATEGORIES, matchIngredient } from '../src/data/ingredients.js';
+import { searchRecipes, emptyFilters, parseQuery } from '../src/lib/search.js';
+import { display, convertTemperatures } from '../src/lib/units.js';
+import { parseIngredientLine as line, parseRecipeText, parseNumber } from '../src/lib/parse.js';
+import { addItem, addRecipe, toggle, editItem } from '../src/lib/shopping.js';
+import { suggestDiets, ingredient, estimateNutrition } from '../src/lib/recipe.js';
+import { checkLink, importFromLink, importFromCaption, youtubeId } from '../src/importer.js';
+import { addPrice, cheapest, cost, isOld, recipeCost, storeTotals } from '../src/lib/prices.js';
+import { joinWrapped } from '../src/lib/text-lines.js';
+import { minutes } from '../src/lib/web-recipe.js';
+import en from '../src/i18n/en.js';
 
 const find = (q, f = {}, sort) => searchRecipes(SAMPLES, q, { ...emptyFilters(), ...f }, sort).results;
 const titles = (r) => r.map((x) => x.title);
@@ -191,21 +190,6 @@ test('prices', () => {
   assert.ok(isOld({ date: '2026-01-01' })); assert.ok(!isOld({ date: new Date().toISOString() }));
   const c = recipeCost(p, { servings: 2, ingredients: [potato, onion, item('salt')] }); assert.deepEqual([c.count, c.of], [2, 2]); assert.ok(Math.abs(c.perServing - (1.3 * 1.99 + 0.33) / 2) < 0.01);
 });
-test('import server: only recipe data, only the app, only public pages', async () => {
-  for (const u of ['http://localhost/', 'http://127.0.0.1/', 'http://[::1]/', 'http://169.254.169.254/x', 'https://a.internal/', 'ftp://a.fi/', 'https://a.fi:8080/', 'https://u:p@a.fi/']) assert.ok(!isPublic(new URL(u)), u);
-  assert.ok(isPublic(new URL('https://www.example.fi/resepti')));
-  const robots = 'User-agent: *\nDisallow: /haku\nAllow: /haku/ok$\n\nUser-agent: Other\nDisallow: /';
-  assert.ok(robotsCheck(robots, '/resepti')); assert.ok(!robotsCheck(robots, '/haku?x')); assert.ok(robotsCheck(robots, '/haku/ok')); assert.ok(robotsCheck('User-agent: *\nDisallow:', '/a')); assert.ok(!robotsCheck('User-agent: *\nDisallow: /*?q=', '/a?q=1'));
-  const page = '<script type="application/ld+json">{broken</script><script type="application/ld+json">{"@graph":[{"@type":"WebPage"},{"@type":["Recipe"],"name":"Test"}]}</script>';
-  assert.equal(findRecipe(page).name, 'Test'); assert.equal(findRecipe('<p>no</p>'), null);
-  const real = globalThis.fetch;
-  globalThis.fetch = async (u) => (u.endsWith('robots.txt') ? new Response('User-agent: *\nDisallow: /private') : u.includes('hop') ? new Response(null, { status: 302, headers: { location: 'http://127.0.0.1/' } }) : new Response(page, { headers: { 'content-type': 'text/html' } }));
-  const ask = async (u, origin = 'https://mutlr.github.io') => (await server.fetch(new Request(`https://w.dev/?url=${encodeURIComponent(u)}`, { headers: { origin } })));
-  try {
-    const ok = await ask('https://site.fi/r'); assert.equal(ok.status, 200); assert.equal(ok.headers.get('access-control-allow-origin'), 'https://mutlr.github.io'); assert.equal((await ok.json()).recipe.name, 'Test');
-    assert.equal((await ask('https://site.fi/r', 'https://evil.example')).status, 403); assert.equal((await ask('https://site.fi/private/x')).status, 403); assert.equal((await ask('http://127.0.0.1/')).status, 400); assert.equal((await ask('https://site.fi/hop')).status, 502);
-  } finally { globalThis.fetch = real; }
-});
 test('AI search server: who may ask, and what comes back', async () => {
   const { handle } = await import('../supabase/functions/ai-search/handler.js');
   const calls = []; let verdict = 'ok', answer = {}, ai = 200;
@@ -231,4 +215,27 @@ test('AI search server: who may ask, and what comes back', async () => {
   answer = 'nonsense'; assert.deepEqual((await post(ask))[1], { results: [] });
   ai = 500; assert.deepEqual(await post(ask), [502, { error: 'failed' }]);
   const pre = await handle(new Request('https://s/f', { method: 'OPTIONS' }), {}, net); assert.equal(pre.status, 204); assert.equal(pre.headers.get('access-control-allow-origin'), 'https://mutlr.github.io');
+});
+test('recipe pages read on the phone, without a server', async () => {
+  const pages = {
+    'https://a.example.com/soup': '<html><head><script type="application/ld+json">{broken</script><script type="application/ld+json">{"@graph":[{"@type":"WebPage"},{"@type":["Recipe"],"name":"Leek &amp; potato soup","author":[{"name":"Site Cook"}],"recipeYield":["4"],"totalTime":"PT1H5M","recipeIngredient":["1 kg potatoes","2 leeks"],"recipeInstructions":[{"@type":"HowToStep","text":"Boil."},{"@type":"HowToSection","itemListElement":[{"text":"Blend."}]}],"nutrition":{"calories":"210 kcal","proteinContent":"6 g"}}]}</script></head></html>',
+    'https://b.example.com/keitto': '<html><head><meta property="og:title" content="Arjen keitto"><meta property="og:site_name" content="Keitti&ouml;"></head><body><nav><ul><li>2 menu links</li></ul></nav><article><p>Tarina.<script>var x=1</script></p><h3>Ainekset</h3><p>4 annosta</p><ul><li>400 g kananrintafileet&auml;</li><li>5 perunaa</li></ul><h3>Ohje</h3><ol><li>Paista kana.</li><li>Keit&auml;.</li></ol></article></body></html>',
+    'https://c.example.com/about': '<html><body><main><p>Just a story.</p></main></body></html>',
+  };
+  const real = globalThis.fetch;
+  globalThis.fetch = async (u) => (pages[u] ? new Response(pages[u], { headers: { 'content-type': 'text/html' } }) : new Response('', { status: 404 }));
+  try {
+    const soup = (await importFromLink('https://a.example.com/soup')).recipe;
+    assert.deepEqual([soup.title, soup.creator.name, soup.servings, soup.timeMinutes, soup.ingredients.length, soup.steps, soup.nutrition.calories], ['Leek & potato soup', 'Site Cook', 4, 65, 2, ['Boil.', 'Blend.'], 210]);
+    const keitto = (await importFromLink('https://b.example.com/keitto')).recipe;
+    assert.deepEqual([keitto.title, keitto.creator.name, keitto.servings, keitto.ingredients.map((i) => i.catalogueId), keitto.steps.length], ['Arjen keitto', 'Keittiö', 4, ['chicken-breast', 'potato'], 2]);
+    assert.equal((await importFromLink('https://c.example.com/about')).reason, 'siteClosed');
+    assert.equal((await importFromLink('https://d.example.com/gone')).reason, 'siteClosed');
+  } finally { globalThis.fetch = real; }
+});
+
+test('a list pasted without its title keeps its first ingredient', () => {
+  const r = parseRecipeText('200 g tofu\n1 dl rice\n1. Fry the tofu.');
+  assert.equal(r.title, ''); assert.deepEqual(r.ingredients.map((i) => i.catalogueId), ['tofu', 'basmati-rice']);
+  assert.equal(parseRecipeText('15 minute pasta\n200 g pasta').title, '15 minute pasta');
 });

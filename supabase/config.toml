@@ -1,8 +1,8 @@
 project_id = "kauha"
 
 [auth]
-site_url = "https://mutlr.github.io/idea1/"
-additional_redirect_urls = ["https://mutlr.github.io/idea1/"]
+site_url = "kauha://account"
+additional_redirect_urls = ["kauha://account"]
 enable_signup = true
 
 [auth.email]

@@ -1,0 +1,18 @@
+[
+    {
+        "merged": "app.textreader.text-reader-release-20:/layout-v21/notification_action.xml",
+        "source": "app.textreader.text-reader-core-1.9.0-7:/layout-v21/notification_action.xml"
+    },
+    {
+        "merged": "app.textreader.text-reader-release-20:/layout-v21/notification_template_icon_group.xml",
+        "source": "app.textreader.text-reader-core-1.9.0-7:/layout-v21/notification_template_icon_group.xml"
+    },
+    {
+        "merged": "app.textreader.text-reader-release-20:/layout-v21/notification_template_custom_big.xml",
+        "source": "app.textreader.text-reader-core-1.9.0-7:/layout-v21/notification_template_custom_big.xml"
+    },
+    {
+        "merged": "app.textreader.text-reader-release-20:/layout-v21/notification_action_tombstone.xml",
+        "source": "app.textreader.text-reader-core-1.9.0-7:/layout-v21/notification_action_tombstone.xml"
+    }
+]

@@ -1,0 +1,9 @@
+app.textreader.text-reader-pngs-0 /root/kauha/modules/text-reader/android/build/generated/res/pngs/release
+app.textreader.text-reader-updated_navigation_xml-1 /root/kauha/modules/text-reader/android/build/generated/updated_navigation_xml/release
+app.textreader.text-reader-mergeReleaseResources-2 /root/kauha/modules/text-reader/android/build/intermediates/incremental/release/mergeReleaseResources/merged.dir
+app.textreader.text-reader-mergeReleaseResources-3 /root/kauha/modules/text-reader/android/build/intermediates/incremental/release/mergeReleaseResources/stripped.dir
+app.textreader.text-reader-release-4 /root/kauha/modules/text-reader/android/build/intermediates/merged_res/release/mergeReleaseResources
+app.textreader.text-reader-release-5 /root/kauha/modules/text-reader/android/build/intermediates/packaged_res/release/packageReleaseResources
+app.textreader.text-reader-main-6 /root/kauha/modules/text-reader/android/src/main/res
+app.textreader.text-reader-release-7 /root/kauha/modules/text-reader/android/src/release/res
+gradleHome-0 /root/.gradle

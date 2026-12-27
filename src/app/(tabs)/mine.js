@@ -1,0 +1,34 @@
+import { useMemo, useState } from 'react';
+import { TextInput, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { matchesText } from '../../lib/search.js';
+import { CUISINES, DIETS, MEAL_TYPES } from '../../lib/recipe.js';
+import { t } from '../../i18n/index.js';
+import * as store from '../../store.js';
+import { Button, C, Empty, font, Grid, H1, H2, Icon, s, Segment, T } from '../../components/ui';
+import { Page } from '../../components/screen';
+
+const GROUPS = {
+  cuisine: [CUISINES, (r) => [r.cuisine]],
+  meal: [[...MEAL_TYPES, 'ungrouped'], (r) => (r.mealTypes.length ? r.mealTypes : ['ungrouped'])],
+  diet: [[...DIETS, 'ungrouped'], (r) => (r.diets.length ? r.diets : ['ungrouped'])],
+};
+export default function Mine() {
+  const version = store.useStore(), router = useRouter();
+  const [group, setGroup] = useState('cuisine'), [query, setQuery] = useState('');
+  const all = useMemo(() => store.savedRecipes().sort((a, b) => (b.savedAt ?? '').localeCompare(a.savedAt ?? '')), [version]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [order, of] = GROUPS[group];
+  const found = all.filter((r) => matchesText(r, query));
+  return (
+    <Page tab>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 16 }}><H1 style={{ flex: 1 }}>{t('mine.title')}</H1><Button small kind="primary" icon="plus" title={t('mine.add')} onPress={() => router.push('/add')} /></View>
+      {!all.length ? <Empty title={t('mine.empty')} hint={t('mine.emptyHint')}><Button title={t('recipe.toDiscover')} onPress={() => router.navigate('/')} /></Empty> : <>
+        <View><TextInput value={query} onChangeText={setQuery} accessibilityLabel={t('mine.search')} placeholder={t('mine.placeholder')} placeholderTextColor={C.hint} autoCorrect={false} returnKeyType="search" style={[s.input, font(400, 17, 1.3), { height: 54, paddingLeft: 18, paddingRight: 52, borderWidth: 2, borderColor: C.navy, borderRadius: 27 }]} /><View pointerEvents="none" style={[s.iconBtn, { position: 'absolute', right: 5, top: 5 }]}><Icon name="discover" /></View></View>
+        <Segment full label={t('mine.group')} value={group} onChange={setGroup} options={Object.keys(GROUPS).map((g) => [g, t(`mine.${g}`)])} />
+        {found.length ? order.map((g) => [g, found.filter((r) => of(r).includes(g))]).filter(([, rs]) => rs.length).map(([g, rs]) => (
+          <View key={g} style={{ marginTop: 26 }}><H2 style={{ marginBottom: 12 }}>{g === 'ungrouped' ? t(`mine.ungrouped.${group}`) : t(`${group}.${g}`)}<T size={16} weight={500} color={C.soft}> {rs.length}</T></H2><Grid items={rs.map((r) => ({ r }))} /></View>
+        )) : <Empty title={t('mine.none', { q: query })} />}
+      </>}
+    </Page>
+  );
+}
