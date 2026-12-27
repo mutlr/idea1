@@ -29,6 +29,8 @@ Everything is in `docs/src/importer.js`. Only public interfaces are used, only w
 
 Free for everyone: search by rules, meals, foods and filters. Plus adds AI search (`docs/src/views/ai.js`). The server side is in `supabase/`; the app side is `docs/src/cloud.js`. Until `docs/src/config.js` is filled in, the app says that AI search isn't switched on.
 
+The live project is `afylduzebndoqgluyrpw` (Stockholm). Its tables were added through the Supabase connector, so before the first `supabase db push` there, mark the file as applied: `supabase migration repair --status applied 20261227150000`. To set up another project:
+
 1. Create a Supabase project, then run `supabase link`, `supabase db push`, `supabase config push` and `supabase functions deploy ai-search`.
 2. Store a Gemini API key, from a paid account, as the function secret `GEMINI_API_KEY`. Optional: `GEMINI_MODEL`, `AI_DAILY_LIMIT` (30), `APP_ORIGIN`.
 3. Put the project address and the **publishable** key in `docs/src/config.js`, and run `npm run build`.
