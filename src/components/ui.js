@@ -27,8 +27,8 @@ export function Icon({ name, size = 22, color = C.navy }) {
   iconXml[name] ??= `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`;
   return <SvgXml xml={iconXml[name]} width={size} height={size} color={color} />;
 }
-// A recipe book with a bite taken out.
-const LOGO = '<svg viewBox="0 0 48 48"><mask id="bite" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48"><path d="M0 0h48v48H0z" fill="#fff"/><circle cx="43" cy="10.5" r="5" fill="#000"/><circle cx="37" cy="7.5" r="4.2" fill="#000"/><circle cx="44.5" cy="17.5" r="3.8" fill="#000"/></mask><g fill="#BE1E3C" mask="url(#bite)"><path d="M22.6 13.2C18.4 9.6 12 8.4 5 9.2V36.4c7-.8 13.4.4 17.6 4z"/><path d="M25.4 13.2C29.6 9.6 36 8.4 43 9.2V36.4c-7-.8-13.4.4-17.6 4z"/></g></svg>';
+// An M with a bite taken out.
+const LOGO = '<svg viewBox="202 232 620 540"><mask id="m1" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><path d="M0 0H1024V1024H0Z" fill="#fff"/><circle cx="712" cy="232" r="66" fill="#000"/><circle cx="800" cy="290" r="72" fill="#000"/><circle cx="838" cy="392" r="62" fill="#000"/></mask><path mask="url(#m1)" d="M202 772V252H372L512 486L652 252H822V772H664V520L562 690H462L360 520V772Z" fill="#1D3F6E"/></svg>';
 export const Logo = ({ size = 30 }) => <SvgXml xml={LOGO} width={size} height={size} />;
 
 const pressed = (base, down = { opacity: 0.6 }) => ({ pressed: p }) => [base, p && down];

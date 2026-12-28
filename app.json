@@ -12,7 +12,7 @@
     "android": {
       "package": "com.munchlore.app",
       "versionCode": 2,
-      "adaptiveIcon": { "backgroundColor": "#BE1E3C", "foregroundImage": "./assets/icon-foreground.png", "monochromeImage": "./assets/icon-foreground.png" },
+      "adaptiveIcon": { "backgroundColor": "#F3B43F", "foregroundImage": "./assets/icon-foreground.png", "monochromeImage": "./assets/icon-monochrome.png" },
       "blockedPermissions": ["android.permission.CAMERA", "android.permission.RECORD_AUDIO", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.SYSTEM_ALERT_WINDOW"]
     },
     "web": { "bundler": "metro", "output": "single" },
