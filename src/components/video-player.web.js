@@ -1,0 +1,1 @@
+export const VideoPlayer = ({ src, height, title }) => <iframe src={src} title={title} allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" style={{ width: '100%', height, border: 0, background: '#000' }} />;

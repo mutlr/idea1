@@ -7,7 +7,7 @@ const { PGlite } = createRequire(import.meta.url)(process.env.PGLITE ?? '@electr
 const db = new PGlite();
 const [ANNA, BEN] = ['00000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-00000000000b'];
 await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
-  create schema auth; create table auth.users (id uuid primary key);
+  create schema auth; create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz default now());
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
   grant usage on schema auth, public to anon, authenticated, service_role;
   alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
@@ -81,4 +81,26 @@ test('household: invite, join, share, remove, end', async () => {
   for (let i = 1; i <= 4; i++) { const u = `00000000-0000-4000-8000-0000000000f${i}`; await db.query(`insert into auth.users values ('${u}')`); assert.ok((await rpc(u, `household_join('${h.code}', 'P${i}')`)).household); } assert.equal((await rpc(ELLA, `household_join('${h.code}', 'Ella')`)).error, 'house_full');
   assert.equal((await rpc(DORA, 'household_leave()')).household, null); assert.equal((await rpc(CARL, 'sync_start()')).household.members.length, 5);
   await as('authenticated', CARL, 'select delete_my_account()'); for (const table of ['spaces', 'household_members', 'sync_rows']) assert.equal((await db.query(`select * from ${table}`)).rows.length, 0, table);
+});
+
+test('creators: closed until a text is approved and the address is invited; an editor adds, the creator withdraws', async () => {
+  const [EDDA, CREA, MAX] = ['1', '2', '3'].map((x) => `00000000-0000-4000-8000-0000000000e${x}`);
+  await db.query(`insert into auth.users (id, email) values ('${EDDA}', 'edda@example.com'), ('${CREA}', 'Crea@Example.com'), ('${MAX}', 'max@example.com')`); await db.query(`insert into memberships (user_id, editor) values ('${EDDA}', true)`);
+  const recipe = { id: 'mine', title: "Crea's soup", ingredients: [{ name: 'leek' }], steps: ['Boil.'], source: { type: 'manual', url: 'https://evil.example' }, creator: { name: 'Someone famous' } };
+  const send = (u, { r = recipe, video = 'https://www.tiktok.com/@crea/video/7', account = '@crea', version = 1 } = {}) => rpc(u, `creator_submit('${JSON.stringify(r).replaceAll("'", "''")}', '${video}', '${account}', ${version})`);
+  const library = async () => (await as('anon', null, "select id, data from library_recipes where data ->> 'title' like 'Crea%'"));
+  assert.deepEqual(await rpc(CREA, 'creator_start()'), { invited: false, permission: null, submissions: [] }); assert.equal((await send(CREA)).error, 'invite');
+  await db.query("insert into creator_invites (email) values ('crea@example.com')"); assert.deepEqual([(await rpc(CREA, 'creator_start()')).invited, (await rpc(CREA, 'creator_start()')).permission], [true, null]); assert.equal((await send(CREA)).error, 'permission');
+  await db.query('update permission_texts set approved = true'); assert.equal((await rpc(CREA, 'creator_start()')).permission.lines.length, 4); assert.equal((await rpc(MAX, 'creator_start()')).permission, null);
+  await db.query(`update auth.users set email_confirmed_at = null where id = '${CREA}'`); assert.equal((await send(CREA)).error, 'invite'); await db.query(`update auth.users set email_confirmed_at = now() where id = '${CREA}'`);
+  for (const [bad, error] of [[{ version: 2 }, 'permission'], [{ version: null }, 'permission'], [{ account: ' ' }, 'account'], [{ r: { ...recipe, steps: [] } }, 'recipe'], [{ r: { title: 'x' } }, 'recipe'], ...['http://www.tiktok.com/@a/video/1', 'https://nottiktok.com/x', 'https://tiktok.com.evil.example/x', 'https://evil.example/tiktok.com', 'https://user@evil.example/x', 'javascript:alert(1)', 'https://www.tiktok.com/'].map((video) => [{ video }, 'video'])]) assert.equal((await send(CREA, bad)).error, error, JSON.stringify(bad));
+  const sent = await send(CREA); assert.deepEqual(sent.submissions.map((s) => [s.title, s.platform, s.status]), [["Crea's soup", 'tiktok', 'waiting']]); assert.equal((await send(CREA)).error, 'twice'); assert.equal((await library()).length, 0, 'nobody sees it before it is checked');
+  await assert.rejects(db.query("update permission_texts set lines = '[]'"), /someone agreed/);
+  const s = sent.submissions[0].id, review = (u, add, checked = true) => rpc(u, `review_submission('${s}', ${add}, ${checked}, 'Thanks')`);
+  for (const u of [CREA, MAX]) { assert.equal((await rpc(u, 'review_list()')).error, 'editor'); assert.equal((await review(u, true)).error, 'editor'); }
+  for (const t of ['submissions', 'creator_invites', 'permission_texts']) { await denied(as('authenticated', EDDA, `select * from ${t}`)); await denied(as('anon', null, `select * from ${t}`)); } await denied(as('anon', null, 'select creator_start()')); await denied(as('anon', null, 'select review_list()'));
+  assert.deepEqual((await rpc(EDDA, 'review_list()')).waiting.map((w) => [w.account, w.email, w.permission]), [['@crea', 'Crea@Example.com', 1]]); assert.equal((await review(EDDA, true, false)).error, 'account'); assert.deepEqual(await review(EDDA, true), { waiting: [] });
+  const [row] = await library(); assert.deepEqual([row.data.id, row.data.creator, row.data.source], [undefined, { name: '@crea', handle: '@crea' }, { type: 'creator', platform: 'tiktok', url: 'https://www.tiktok.com/@crea/video/7', demo: false }]); assert.deepEqual(await review(EDDA, true), { waiting: [] }); assert.equal((await library()).length, 1, 'adding twice adds once');
+  await rpc(MAX, `creator_withdraw('${s}')`); assert.equal((await library()).length, 1, 'only the creator can withdraw'); assert.equal((await rpc(CREA, `creator_withdraw('${s}')`)).submissions[0].status, 'withdrawn'); assert.equal((await library()).length, 0);
+  const again = (await send(CREA)).submissions.find((x) => x.status === 'waiting').id; await rpc(EDDA, `review_submission('${again}', true, true)`); assert.equal((await library()).length, 1); await as('authenticated', CREA, 'select delete_my_account()'); assert.equal((await library()).length, 0, 'deleting the account removes the recipes');
 });

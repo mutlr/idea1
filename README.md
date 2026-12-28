@@ -38,7 +38,7 @@ Everything is in `src/importer.js`. Pages are read only when the user asks, and 
 | --- | --- |
 | Recipe websites on WordPress | Read through the site's public REST API |
 | Other recipe websites | The recipe data in the page itself is read. If there is none, the app asks for the text |
-| YouTube | Title and channel. The description too, with a free API key added under YouTube settings |
+| YouTube | Title and channel. The user pastes the description: YouTube bans making recipes from its API's data |
 | TikTok, Instagram | The link and TikTok handle are kept. The caption comes from a screenshot, read on the phone, or pasted text |
 
 Links, text and pictures can also be shared to Munchlore from other apps.
@@ -64,7 +64,7 @@ on conflict (user_id) do update set plan = 'plus', editor = true;
 - **Payments:** the payment provider's webhook should write `memberships` with the secret key. The app can only read it.
 - **Email:** Supabase's built-in email only reaches members of the Supabase team, 2 an hour. Set up custom SMTP before others sign in, and add `{{ .Token }}` to the templates for codes.
 - **Size:** the function reads the newest 300 library recipes per search. Past that, narrow them down in SQL first.
-- **YouTube:** its API rules forbid using API data to create new data, and charging for watching its embedded player. Don't fill the library or feed the AI from the YouTube API.
+- **YouTube:** its rules forbid scraping, using API data to create new data, and charging for watching its embedded player. Don't fill the library or feed the AI from the YouTube API.
 
 ## Backup, sync and the shared list
 
@@ -74,7 +74,22 @@ The phone always has everything. `src/sync.js` sends what changed and fetches th
 - **When:** at opening, 1.5 seconds after a change, and every 5 seconds while a shared list is on screen.
 - **Both changed the same thing:** recipes are kept in both versions, a ticked item stays ticked, the newest price wins, and an edit beats a deletion.
 - **Plus:** only the person who starts a shared list needs it. Up to 6 people. If Plus ends, a backup can still be read but not written, and sharing pauses.
-- **Not synced:** the YouTube key, units and an unfinished recipe.
+- **Not synced:** units and an unfinished recipe.
+
+## Creators and videos
+
+Creators send in their own recipes at `/creator`, and an editor checks them at `/review`. Tables and rules: `supabase/migrations/20261229000000_creators.sql`. Nothing is scraped, and no video or picture is copied.
+
+It is closed until both of these are done in the SQL editor. The app can do neither:
+
+```sql
+update permission_texts set approved = true where version = 1; -- once a lawyer has checked the wording
+insert into creator_invites (email) values ('creator@example.com'); -- lower case, the address they sign in with
+```
+
+- **Record:** each submission keeps the account name, the time and the version of the wording. Wording that someone agreed to can't be changed: add a new version.
+- **Withdrawing:** the creator can do it in the app, and the recipe leaves the library at once. Deleting the account does the same. Phones drop it the next time they fetch the library; a copy that a user saved stays theirs.
+- **Videos:** `src/components/video.js`. YouTube plays in its official player, after a tap. TikTok and Instagram open in their own app. Keep watching, and recipes with a video, free: YouTube bans charging for its player.
 
 ## Prices
 
@@ -88,6 +103,7 @@ The user types prices per store (`src/lib/prices.js`). Cheapest store (`compareS
 | Finnish interface | Add `src/i18n/fi.js` with the keys of `en.js`, and register it in `i18n/index.js`. Ingredient names already switch |
 | Syncing another kind of data | One line in `KINDS` in `src/sync.js`. The table takes any kind |
 | A new Plus feature | A line in `src/app/plus.js`, and `useAi` from `src/components/plus.js` |
+| TikTok player | `videoOf` in `src/lib/video.js`, once TikTok has agreed in writing |
 | Payments | A webhook that writes `memberships` |
 
 ## Ingredient record

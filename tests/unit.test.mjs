@@ -318,3 +318,12 @@ test('sync: data from the server is made safe first', () => {
   assert.equal(canonical({ b: 1, a: { d: 1, c: 'x\u0000y\ud83d' } }), '{"a":{"c":"xy","d":1},"b":1}'); assert.equal(canonical('\ud83d\ude00'), '"\ud83d\ude00"');
   const price = { key: 'milk', chain: 'k', store: '' }; assert.deepEqual(onePricePerStore([{ ...price, id: '1', date: '2026-01-02' }, { ...price, id: '2', date: '2026-01-01' }]).map((p) => p.id), ['1']);
 });
+
+test('videos: YouTube plays in the app, the others only get a link', async () => {
+  const { videoOf, playerHeight } = await import('../src/lib/video.js');
+  for (const u of ['https://youtu.be/abc12345678', 'https://m.youtube.com/watch?v=abc12345678&t=3']) assert.match(videoOf(u).embed, /^https:\/\/www\.youtube-nocookie\.com\/embed\/abc12345678\?/, u);
+  assert.equal(videoOf('https://www.youtube.com/shorts/abc12345678').tall, true);
+  for (const u of ['https://www.tiktok.com/@a/video/12', 'https://www.instagram.com/reel/Ab_1/']) assert.equal(videoOf(u).embed, null, u);
+  for (const u of ['https://example.com/pie', '', undefined, 'https://www.tiktok.com/@a']) assert.equal(videoOf(u), null, String(u));
+  assert.deepEqual([playerHeight(288), playerHeight(640), playerHeight(320, true)], [200, 360, 520]);
+});

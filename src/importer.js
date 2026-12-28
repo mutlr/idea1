@@ -2,14 +2,14 @@
  * IMPORTER: everything that turns a link or text into a recipe draft. Replace parts here, not in the views.
  *
  *   checkLink(text)                       -> { ok, url, platform } or { ok: false, reason }
- *   importFromLink(url, settings)         -> { recipe } when it could be read, or
+ *   importFromLink(url)                   -> { recipe } when it could be read, or
  *                                            { needsText: true, known, reason } when the user must add the text
  *   importFromCaption(text, url, known)   -> recipe draft
  *
  * What is read, with nothing to pay:
  *   Recipe websites  WordPress sites through their public REST API. For others, the recipe data that
  *                    the page publishes for search engines, or its text.
- *   YouTube          Title and channel. The description too, once the user has added a free API key.
+ *   YouTube          Title and channel. The user pastes the description.
  *   TikTok           The creator's handle, from the link. TikTok's own link lookup has no caption.
  *   Instagram        Nothing. Its link lookup returns a player only.
  */
@@ -84,28 +84,18 @@ async function readPage(url) {
   } catch (e) { console.warn(e); return 'unreachable'; }
 }
 
-async function fromYouTube(url, key) {
-  const id = youtubeId(url);
-  if (key) {
-    const s = (await getJson(`https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${id}&key=${encodeURIComponent(key)}`))?.items?.[0]?.snippet;
-    if (s) {
-      const r = parseRecipeText(`${s.title}\n${s.description}`);
-      return r.ingredients.length >= 2 ? { recipe: { ...r, title: s.title, creator: { name: s.channelTitle, handle: '' } } } : { known: { title: s.title, creator: s.channelTitle }, reason: 'noRecipe' };
-    }
-  }
-  const info = await getJson(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`);
-  return { known: { title: info?.title ?? '', creator: info?.author_name ?? '' }, reason: key ? 'keyFailed' : 'noText' };
+/** The public link lookup: title and channel only. The description isn't read, because YouTube bans making recipes from its API's data. */
+async function aboutYouTube(url) {
+  const info = await getJson(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${youtubeId(url)}`)}`);
+  return { title: info?.title ?? '', creator: info?.author_name ?? '' };
 }
 
-export async function importFromLink(link, { youtubeKey = '' } = {}) {
+export async function importFromLink(link) {
   const { ok, url, platform, reason } = checkLink(link);
   if (!ok) throw new Error(reason);
   const found = (recipe) => ({ recipe: { ...recipe, source: { type: 'import', platform, url, demo: false } } });
   const ask = (known = {}, why = 'noText') => ({ needsText: true, reason: why, known: { title: '', creator: '', ...known, url, platform } });
-  if (platform === 'youtube') {
-    const y = await fromYouTube(url, youtubeKey);
-    return y.recipe ? found(y.recipe) : ask(y.known, y.reason);
-  }
+  if (platform === 'youtube') return ask(await aboutYouTube(url));
   if (platform === 'tiktok') return ask({ creator: new URL(url).pathname.match(/\/(@[\w.]+)/)?.[1] ?? '' });
   if (platform === 'instagram') return ask();
   const recipe = await fromWordPress(url) || await readPage(url);

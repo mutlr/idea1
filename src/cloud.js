@@ -147,3 +147,16 @@ export async function household(action, args = {}) {
   if (info.error) throw new CloudError(info.error);
   return info;
 }
+
+/** Creators and their recipes. action: start, submit or withdraw. */
+export async function creator(action, args = {}) {
+  const info = await rpc(`creator_${action}`, args);
+  if (info.error) throw new CloudError(info.error);
+  return info;
+}
+/** Editors: what is waiting, after a decision if there is one. */
+export async function review(decision) {
+  const list = await (decision ? rpc('review_submission', decision) : rpc('review_list'));
+  if (list.error) throw new CloudError(list.error);
+  return list;
+}
