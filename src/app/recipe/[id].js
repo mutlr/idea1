@@ -15,6 +15,8 @@ import * as store from '../../store.js';
 import * as cloud from '../../cloud.js';
 import { Button, C, Empty, H1, H2, IconButton, PAD, RecipeBadge, Segment, T } from '../../components/ui';
 import { BackButton, Page, toast } from '../../components/screen';
+import { Video } from '../../components/video';
+import { videoOf } from '../../lib/video.js';
 
 export default function Recipe() {
   store.useStore();
@@ -27,7 +29,7 @@ export default function Recipe() {
   const [added, setAdded] = useState(null); // servings already put on the list, so a second tap can't double it
   if (!r) return <Page back=""><Empty title={t('recipe.missing')} hint={t('recipe.missingHint')}><Button title={t('recipe.toDiscover')} onPress={() => router.replace('/')} /></Empty></Page>;
 
-  const n = r.nutrition, url = safeUrl(r.source.url), { system } = store.settings();
+  const n = r.nutrition, url = safeUrl(r.source.url), video = videoOf(url), { system } = store.settings();
   const own = Boolean(saved) && r.source.type !== 'sample';
   // The user's only copy is deleted from Edit, on purpose. A tap on "Saved" must not do it.
   const onlyCopy = own && !found;
@@ -62,12 +64,13 @@ export default function Recipe() {
       <View style={x.eyebrow}><RecipeBadge r={r} style={{ backgroundColor: C.wash }} />{r.timeMinutes ? <T weight={500} color={C.soft}>{t('n.min', { n: r.timeMinutes })}</T> : null}</View>
       <H1>{r.title}</H1>
       {r.creator.name ? <T color={C.soft} style={{ marginTop: 6 }}>{t('recipe.by', { name: r.creator.name })}{r.source.platform ? ` ${t('recipe.on', { platform: t(`platform.${r.source.platform}`) })}` : ''}</T> : null}
+      {video ? <Video key={video.url} video={video} title={r.title} /> : null}
       <View style={x.facts}>{fact('calories', n.calories, 'kcal')}{fact('protein', n.protein, 'g')}{fact('carbs', n.carbs, 'g')}{fact('fat', n.fat, 'g')}</View>
       <T size={14} color={C.soft} style={{ marginTop: 6, marginBottom: 16 }}>{t(n.calories == null && n.protein == null ? 'recipe.noNutrition' : n.estimated ? 'recipe.estimated' : 'recipe.perServing')}</T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {onlyCopy ? null : <Button icon={saved ? 'saved' : 'mine'} kind={saved ? 'saved' : 'plain'} title={t(saved ? 'recipe.saved' : 'recipe.save')} onPress={save} style={x.action} />}
         {own ? <Button icon="edit" title={t('common.edit')} onPress={() => router.push(`/edit/${r.id}`)} style={x.action} /> : null}
-        {url ? <Button icon="open" title={t('recipe.open')} onPress={open} style={x.action} /> : null}
+        {url && !video ? <Button icon="open" title={t('recipe.open')} onPress={open} style={x.action} /> : null}
       </View>
       {r.ingredients.length ? <Button wide icon="swap" title={t('swap.entry')} onPress={() => router.push(`/swap/${r.id}`)} style={{ marginTop: 10 }} /> : null}
       {own && cloud.member()?.editor ? <Button wide icon="plus" title={t('library.add')} busy={busy} onPress={publish} style={{ marginTop: 10 }} /> : null}

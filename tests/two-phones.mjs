@@ -19,7 +19,7 @@ const server = createServer((q, r) => {
 const IDS = { anna: '00000000-0000-4000-8000-00000000000a', ben: '00000000-0000-4000-8000-00000000000b' };
 const db = new PGlite();
 await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
-  create schema auth; create table auth.users (id uuid primary key);
+  create schema auth; create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz default now());
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
   grant usage on schema auth, public to anon, authenticated, service_role; insert into auth.users values ('${IDS.anna}'), ('${IDS.ben}');`);
 const folder = new URL('../supabase/migrations/', import.meta.url);

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { Linking, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { checkLink, importFromLink } from '../../importer.js';
@@ -9,7 +9,7 @@ import { readText } from '../../draft.js';
 import { onShare, takeShare } from '../../share.js';
 import { t } from '../../i18n/index.js';
 import * as store from '../../store.js';
-import { Button, C, Field, H1, H2, Hint, Icon, Notice, T } from '../../components/ui';
+import { Button, C, Field, H1, H2, Hint, Notice, T } from '../../components/ui';
 import { Page, toast } from '../../components/screen';
 import { SmartRead } from '../../components/plus';
 
@@ -20,7 +20,6 @@ export default function Import() {
   const [text, setText] = useState(''), [textLink, setTextLink] = useState(''), [textError, setTextError] = useState(null);
   const [asked, setAsked] = useState(null); // the link was understood, but its text has to come from the user
   const [reading, setReading] = useState(null);
-  const [setup, setSetup] = useState(false), [key, setKey] = useState(store.settings().youtubeKey);
   const pending = store.draft(), known = asked?.known;
   const toText = () => setTimeout(() => scroll.current?.scrollTo({ y: textTop.current - 20, animated: true }), 60);
 
@@ -30,7 +29,7 @@ export default function Import() {
     if (!found.ok) return;
     setBusy(true);
     try {
-      const r = await importFromLink(found.url, store.settings());
+      const r = await importFromLink(found.url);
       if (r.recipe) { store.setDraft({ recipe: r.recipe, mode: 'review' }); setLink(''); router.push('/edit/draft'); } else if (r.reason === 'unreachable') setLinkError(r.reason); else { setAsked(r); setTextLink(r.known.url); toText(); }
     } catch (e) { console.warn(e); setLinkError('failed'); }
     setBusy(false);
@@ -92,11 +91,6 @@ export default function Import() {
         <Field label={t('import.captionLink')} value={textLink} onChangeText={setTextLink} {...url} />
         <Button wide title={t('import.captionGo')} onPress={() => finish(readText(...about))} style={{ marginTop: 14 }} />
         <SmartRead about={about} onRead={finish} />
-      </View>
-
-      <View style={{ marginTop: 32, borderTopWidth: 1, borderTopColor: C.line }}>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('import.setup')} accessibilityState={{ expanded: setup }} onPress={() => setSetup(!setup)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 52 }}><T weight={600} color={C.navy}>{t('import.setup')}</T><Icon name="down" size={18} /></Pressable>
-        {setup ? <><Field label={t('import.key')} value={key} onChangeText={setKey} autoCapitalize="none" autoCorrect={false} hint={t('import.keyHint')} style={{ marginTop: 0 }} /><Button title={t('common.save')} onPress={() => { store.setSetting('youtubeKey', key.trim()); toast(t('import.setupSaved')); }} style={{ marginTop: 14, alignSelf: 'flex-start' }} /></> : null}
       </View>
     </Page>
   );

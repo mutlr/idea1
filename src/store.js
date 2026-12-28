@@ -6,7 +6,7 @@ import { useSyncExternalStore } from 'react';
 import * as storage from './storage';
 import { makeRecipe } from './lib/recipe.js';
 
-const state = { saved: new Map(), shopping: [], prices: [], shared: [], draft: null, plan: null, session: null, sync: null, settings: { system: 'metric', youtubeKey: '', member: null, signingIn: '' } };
+const state = { saved: new Map(), shopping: [], prices: [], shared: [], draft: null, plan: null, session: null, sync: null, settings: { system: 'metric', member: null, signingIn: '' } };
 export let persistent = true;
 let version = 0, onError = () => {}, edited = () => {};
 const listeners = new Set();
@@ -31,7 +31,9 @@ export function load() {
     state.draft = read('draft');
     state.sync = read('sync');
     state.plan = read('plan');
-    Object.assign(state.settings, read('settings'));
+    const { youtubeKey, ...settings } = read('settings') ?? {};
+    Object.assign(state.settings, settings);
+    if (youtubeKey !== undefined) write('settings', state.settings); // earlier versions kept a YouTube key
   } catch (e) { console.warn('Storage unavailable', e); persistent = false; }
   // The key that protects the sign-in can be lost, for example when a phone is restored: then sign in again.
   try {

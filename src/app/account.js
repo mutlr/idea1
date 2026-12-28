@@ -49,7 +49,9 @@ function Ask({ lead, label, go, bad, other, valid, run, input, children }) {
 }
 function SignedIn({ email }) {
   const router = useRouter();
-  const [deleting, setDeleting] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(null);
+  const [deleting, setDeleting] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(null), [creator, setCreator] = useState(false);
+  // Shown only to invited creators. The answer also fails while the server doesn't have this part yet.
+  useEffect(() => { let on = true; cloud.creator('start').then((v) => { if (on) setCreator(v.invited || v.submissions.length > 0); }).catch(() => {}); return () => { on = false; }; }, []);
   useEffect(() => { cloud.refreshMember().catch(() => {}); sync.syncNow(); }, []);
   const m = cloud.member(), plus = cloud.isPlus(m);
   const until = plus && m.ends_at && date(m.ends_at, { day: 'numeric', month: 'long', year: 'numeric' });
@@ -61,6 +63,8 @@ function SignedIn({ email }) {
     <T color={C.soft} style={{ marginTop: 8 }}>{t('account.as', { email })}</T>
     <View testID="plan" style={{ marginTop: 18, marginBottom: 6, padding: 16, borderRadius: 14, backgroundColor: C.white }}><H2>{t(plus ? 'account.plus' : 'account.free')}</H2><T style={{ marginTop: 3 }}>{until ? t('account.until', { date: until }) : t(plus ? 'account.plusHint' : 'account.freeHint')}</T>{plus ? <Button kind="primary" title={t('ai.open')} onPress={() => router.push('/ai')} style={{ marginTop: 14, alignSelf: 'flex-start' }} /> : null}</View>
     <Button wide title={t('plus.see')} onPress={() => router.push('/plus')} style={{ marginTop: 10 }} />
+    {creator ? <Button wide title={t('creator.title')} onPress={() => router.push('/creator')} style={{ marginTop: 10 }} /> : null}
+    {m?.editor ? <Button wide title={t('review.title')} onPress={() => router.push('/review')} style={{ marginTop: 10 }} /> : null}
     <BackupCard email={email} plus={plus} />
     <Hint>{t(plus ? 'account.localPlus' : 'account.local')}</Hint>
     <Button wide title={t('account.signOut')} onPress={async () => { await cloud.signOut(); toast(t('account.signedOut')); }} style={{ marginTop: 22 }} />

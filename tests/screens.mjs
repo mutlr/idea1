@@ -27,7 +27,6 @@ const POSTS = {
 };
 const WPRM = { recipe: { name: 'Plugin &amp; stew', author_name: '', servings: '6', total_time: '120', ingredients: [{ ingredients: [{ amount: '1 ½', unit: 'lb.', name: 'boneless chicken thighs', notes: 'trimmed, $6.10' }, { amount: '28', unit: 'oz. can', name: 'crushed tomatoes', notes: '' }] }], instructions: [{ instructions: [step1('Heat the oven to 400°F.'), step1('Bake for <strong>40</strong> minutes.')] }], nutrition: { calories: 465, protein: 35, carbohydrates: 23, fat: 21 }, tags: { course: [{ name: 'Main Course' }], cuisine: [{ name: 'American' }] } } };
 const PAGE = '<html><head><script type="application/ld+json">{"@type":"Recipe","name":"Page soup","recipeYield":4,"recipeIngredient":["1 kg potatoes","2 leeks"],"recipeInstructions":"Boil. Blend."}</script></head></html>';
-const YT = { title: 'Crispy tofu bowl', channelTitle: 'Tofu Tester', description: 'Best bowl!\n\nIngredients:\n200 g tofu\n1 dl rice\n\nMethod:\n1. Fry the tofu.\n2. Serve on rice.' };
 
 const user = { id: 'u1', email: 'cook@example.com' };
 const db = { member: null, library: [], refreshes: 0, token: 'access-1', deleted: false, down: false, verdict: null };
@@ -66,7 +65,6 @@ await ctx.route((u) => u.port !== String(PORT), async (route) => {
   if (u.pathname.endsWith('/wprm_recipe/77')) return json(WPRM);
   if (u.hostname === 'site.example.com' && u.pathname === '/soup') return route.fulfill({ headers, contentType: 'text/html', body: PAGE });
   if (u.pathname === '/closed') return route.fulfill({ status: 403, headers, contentType: 'text/html', body: 'no' });
-  if (u.hostname === 'www.googleapis.com') return u.searchParams.get('key') === 'good-key' ? json({ items: [{ snippet: YT }] }) : json({ error: {} }, 400);
   if (u.pathname === '/oembed') return json({ title: 'Crispy tofu bowl', author_name: 'Tofu Tester' });
   if (!u.hostname.endsWith('.supabase.co') || db.down) return route.abort();
   const body = req.postData() ? req.postDataJSON() : null, auth = req.headers().authorization;
@@ -162,7 +160,7 @@ await step('Import: recipe sites with and without WordPress', async () => {
 });
 await step('Import: YouTube, TikTok and Instagram', async () => {
   await importing('https://youtu.be/abc12345678'); await says('Tofu Tester'); await btn('Turn into a recipe').tap(); await says('Paste the text first'); await field('Caption or recipe text').fill('200 g tofu\n1 dl rice\n1. Fry the tofu.'); await btn('Turn into a recipe').tap(); await h('Check before saving'); assert.equal(await field('Title').inputValue(), 'Crispy tofu bowl'); assert.equal(await id('ingredient').count(), 2); await btn('Save recipe').tap(); await h('Crispy tofu bowl');
-  await go('/import'); await btn('YouTube settings').tap(); await field('YouTube API key').fill('good-key'); await btn('Save').tap(); await says('settings saved'); await importing('https://youtu.be/abc12345678'); await h('Check before saving'); assert.equal(await id('ingredient').count(), 2);
+  await go('/import'); assert.equal(await page.getByText('YouTube settings').count(), 0);
   await importing('https://www.tiktok.com/@cook/video/7'); await says('take a screenshot'); await shot('tiktok'); await importing('https://www.instagram.com/reel/abc/'); await says('Instagram doesn’t'); await btn('Choose screenshots').waitFor();
 });
 await step('My recipes: type one in, validate, edit, delete, group and search', async () => {
@@ -176,7 +174,7 @@ await step('My recipes: type one in, validate, edit, delete, group and search', 
 await step('Nothing gets lost: leaving the editor, own recipes, blank forms', async () => {
   await go('/mine'); await btn('Add recipe').tap(); await btn('Type it in').tap(); await h('New recipe'); await btn('Back').tap(); await h('My recipes'); await tab('Import'); await h('Import a recipe'); assert.equal(await btn('Continue editing').count(), 0, 'a blank form is not a draft');
   await tab('My recipes'); await btn('Add recipe').tap(); await btn('Type it in').tap(); await field('Title').fill('Half done soup'); await btn('Back').tap(); await tab('Import'); await says('Half done soup'); await btn('Continue editing').tap(); assert.equal(await field('Title').inputValue(), 'Half done soup'); await btn('Back').tap(); await btn('Discard').tap();
-  await go('/mine'); await card('Crispy tofu bowl').first().tap(); await btn('Edit').waitFor(); assert.equal(await btn('Saved').count(), 0, 'one tap must not delete the only copy'); await btn('Open original').waitFor();
+  await go('/mine'); await card('Crispy tofu bowl').first().tap(); await btn('Edit').waitFor(); assert.equal(await btn('Saved').count(), 0, 'one tap must not delete the only copy'); await btn('Play video').waitFor(); assert.equal(await btn('Open original').count(), 0);
   await btn('Edit').tap(); await h('Edit recipe'); await btn('Back').tap(); await h('Crispy tofu bowl'); await btn('Edit').tap(); await field('Title').fill('Changed'); await btn('Back').tap(); await says('Leave without saving?'); await shot('leave'); await btn('Keep editing').tap(); assert.equal(await field('Title').inputValue(), 'Changed'); await btn('Back').tap(); await btn('Leave').tap(); await h('Crispy tofu bowl');
   await btn('Edit').tap(); await field('Servings').fill('6'); await btn('Save recipe').tap(); await btn('Edit').waitFor(); assert.match(await id('servings').innerText(), /6/); await btn('Edit').tap(); await field('Servings').fill('2'); await btn('Save recipe').tap(); await btn('Edit').waitFor();
 });
@@ -225,7 +223,7 @@ await step('Plus: smart import cleans up messy text', async () => {
   const messy = 'POV u found THE bowl 🤤🤤 follow 4 more\nso its like 2 chicken breasts (300g ish) + a cup of rice n some soy sauce!!\nfry it. rice. done lol #fyp';
   ai.answer = (input) => { assert.ok(input.includes('2 chicken breasts')); return { title: 'Chicken rice bowl', creator: '', servings: null, minutes: null, cuisine: 'other', meals: ['dinner'], kcal: null, protein_g: null, carbs_g: null, fat_g: null, ingredients: [{ name: 'chicken breast', food: 'chicken breast', amount: 300, unit: 'g', note: '' }, { name: 'rice', food: 'rice', amount: 1, unit: 'cup', note: '' }, { name: 'soy sauce', food: 'soy sauce', amount: null, unit: 'pcs', note: '' }], steps: ['Fry the chicken.', 'Cook the rice.'] }; };
   await go('/import'); await btn('Clean up with AI').tap(); await says('Paste the text first'); await field('Caption or recipe text').fill(messy); await field('Link to the original (optional)').fill('https://www.tiktok.com/@cook/video/7'); await shot('smart-import'); await btn('Clean up with AI').tap(); await h('Check before saving');
-  assert.equal(await field('Title').inputValue(), 'Chicken rice bowl'); assert.equal(await id('ingredient').count(), 3); assert.notEqual(await field('Protein (g)').inputValue(), ''); await shot('smart-import-result'); await btn('Save recipe').tap(); await h('Chicken rice bowl'); await btn('Open original').waitFor();
+  assert.equal(await field('Title').inputValue(), 'Chicken rice bowl'); assert.equal(await id('ingredient').count(), 3); assert.notEqual(await field('Protein (g)').inputValue(), ''); await shot('smart-import-result'); await btn('Save recipe').tap(); await h('Chicken rice bowl'); await btn('Watch on TikTok').waitFor(); assert.equal(await btn('Open original').count(), 0);
   ai.answer = () => ({ title: '', ingredients: [], steps: [] }); await go('/import'); await field('Caption or recipe text').fill('nice weather'); await btn('Clean up with AI').tap(); await says('No ingredients or steps found');
   ai.answer = () => { throw new Error('AI down'); }; await go('/add'); await field('Recipe text').fill('2 eggs\n1. Boil.'); await btn('Clean up with AI').tap(); await says('AI didn’t answer'); await btn('Turn into a recipe').tap(); await h('Check before saving'); await btn('Back').tap(); await go('/import'); await btn('Discard').tap();
 });
@@ -243,6 +241,16 @@ await step('Controls are big enough and fit on small phones', async () => {
   for (const w of [320, 360]) { await page.setViewportSize({ width: w, height: 700 }); for (const p of ['/', '/import', '/mine', '/add', '/ai', '/account', '/list', '/family', '/stores', '/recipe/sample-dill-salmon', '/plus', '/plan', '/swap/sample-dill-salmon']) {
     await go(p); await page.waitForTimeout(150); const bad = await page.evaluate(() => [...document.querySelectorAll('[role=button],[role=link],[role=checkbox],a,input,textarea')].filter((e) => e.offsetParent).map((e) => [e.getBoundingClientRect(), e.outerHTML.slice(0, 90)]).filter(([r]) => r.width && (r.height < 40 || r.width < 40)).map((x) => x[1])); assert.deepEqual(bad, [], p);
     const wide = await page.evaluate(() => [...document.querySelectorAll('[dir=auto]')].filter((e) => e.offsetParent && e.getBoundingClientRect().right > innerWidth + 1 && !e.closest('[aria-label="Meal"],[aria-label="Choose foods"]')).map((e) => e.textContent.slice(0, 50))); assert.deepEqual(wide, [], p); if (w === 320) await shot(`small${p.replace(/\W/g, '-')}`); } }
+});
+await step('Videos: YouTube plays in the app after a tap, TikTok and Instagram open outside', async () => {
+  const lib = (id, platform, url) => ({ id, data: { title: `${platform} pancakes`, servings: 2, ingredients: [{ amount: 2, unit: 'dl', name: 'milk', key: 'milk', cat: 'dairy' }], steps: ['Mix.'], creator: { name: '@testcook', handle: '@testcook' }, source: { type: 'creator', platform, url, demo: false } } });
+  const before = db.library; db.library = [lib('v1', 'youtube', 'https://www.youtube.com/watch?v=abc12345678'), lib('v2', 'tiktok', 'https://www.tiktok.com/@testcook/video/7'), lib('v3', 'instagram', 'https://www.instagram.com/reel/abc/'), lib('v4', 'youtube', 'https://youtube.com/shorts/abc12345678')];
+  await page.setViewportSize({ width: 320, height: 700 }); await go('/'); await page.waitForFunction(() => JSON.stringify({ ...localStorage }).includes('youtube pancakes')); // the cards are far down a list that draws only what is near the screen
+  const loads = opened.length, frame = page.locator('iframe:visible'); await go('/recipe/lib-v1'); await btn('Play video').waitFor(); assert.equal(await frame.count(), 0); assert.equal(opened.length, loads, 'nothing is loaded from YouTube before the tap'); await shot('video-before');
+  const box = await btn('Play video').boundingBox(); assert.ok(box.width >= 120 && box.height >= 70); await btn('Play video').tap(); await frame.waitFor(); assert.match(await frame.getAttribute('src'), /^https:\/\/www\.youtube-nocookie\.com\/embed\/abc12345678\?/); let size = await frame.boundingBox(); assert.ok(size.width >= 200 && size.height >= 200, JSON.stringify(size)); await btn('Watch on YouTube').waitFor(); await shot('video-playing'); const bar = await btn('Add to shopping list').boundingBox(); assert.ok(size.y >= 0 && size.y + size.height <= bar.y, 'the whole player shows above the bar: nothing may cover it');
+  await go('/recipe/lib-v4'); await btn('Play video').tap(); size = await frame.boundingBox(); assert.ok(size.height > size.width, 'a Short is tall');
+  for (const [r, name, url] of [['v2', 'TikTok', 'https://www.tiktok.com/@testcook/video/7'], ['v3', 'Instagram', 'https://www.instagram.com/reel/abc/']]) { await go(`/recipe/lib-${r}`); await btn(`Watch on ${name}`).tap(); await page.waitForTimeout(400); assert.ok(opened.includes(url)); assert.equal(await frame.count(), 0); assert.equal(await btn('Play video').count(), 0); if (r === 'v2') await shot('watch-on-tiktok'); }
+  db.library = before; await page.setViewportSize({ width: 390, height: 844 });
 });
 if (problems.length) { failed++; console.log('Page errors:', [...new Set(problems)].map((x) => x.slice(0, 300))); }
 await browser.close(); server.close();
