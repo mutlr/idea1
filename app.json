@@ -17,7 +17,7 @@
     },
     "web": { "bundler": "metro", "output": "single" },
     "plugins": [
-      "expo-router",
+      ["expo-router", { "sitemap": false }],
       "expo-sqlite",
       "expo-secure-store",
       ["expo-font", { "fonts": ["./assets/fonts/FamiljenGrotesk-Regular.ttf", "./assets/fonts/FamiljenGrotesk-Medium.ttf", "./assets/fonts/FamiljenGrotesk-SemiBold.ttf", "./assets/fonts/FamiljenGrotesk-Bold.ttf"] }],

@@ -5,7 +5,7 @@ import { FOODS } from '../src/data/foods.js';
 import { CATALOGUE, CATEGORIES, matchIngredient } from '../src/data/ingredients.js';
 import { searchRecipes, emptyFilters, parseQuery } from '../src/lib/search.js';
 import { display, convertTemperatures } from '../src/lib/units.js';
-import { parseIngredientLine as line, parseRecipeText, parseNumber } from '../src/lib/parse.js';
+import { parseIngredientLine as line, parseIngredientLine, parseRecipeText, parseNumber } from '../src/lib/parse.js';
 import { addItem, addRecipe, toggle, editItem } from '../src/lib/shopping.js';
 import { suggestDiets, ingredient, estimateNutrition } from '../src/lib/recipe.js';
 import { checkLink, importFromLink, importFromCaption, youtubeId } from '../src/importer.js';
@@ -244,4 +244,15 @@ test('a user name above the caption is the creator, not the title', () => {
   const r = parseRecipeText('cook.tester\nCreamy salmon pasta\nIngredients:\n300 g salmon fillet');
   assert.equal(r.title, 'Creamy salmon pasta'); assert.equal(r.creator.name, '@cook.tester');
   assert.equal(parseRecipeText('porridge\n2 dl oats').title, 'porridge');
+});
+
+test('messy captions: one line, short macros, tins, scoops, prep plus cooking time', () => {
+  const one = parseRecipeText('the BEST tomato pasta ingredients: 200g pasta, 1 can chopped tomatoes, 3 garlic cloves. method: boil pasta. fry garlic. #pasta');
+  assert.equal(one.title, 'the BEST tomato pasta'); assert.equal(one.ingredients.length, 3); assert.ok(one.steps.length);
+  const m = parseRecipeText('Wraps\n450 kcal | 42P | 38C | 12F\nIngredients:\n500 g chicken breast\nHow to:\nFor the wrap:\nFry it.\nFollow @fit for more').nutrition;
+  assert.deepEqual([m.calories, m.protein, m.carbs, m.fat, m.estimated], [450, 42, 38, 12, false]);
+  assert.deepEqual(parseRecipeText('Wraps\nIngredients:\n1 egg\nHow to:\nFor the wrap:\nFry it.\nFollow @fit for more').steps, ['Fry it.']);
+  assert.equal(parseRecipeText('Tacos\nPrep: 10 min\nCook: 20 min\nIngredients:\n1 egg').timeMinutes, 30);
+  const line = (x) => { const i = parseIngredientLine(x); return [i.amount, i.unit, i.catalogueId]; };
+  assert.deepEqual(line('2 x 400g tins chickpeas'), [2, 'can', 'chickpeas']); assert.deepEqual(line('1 scoop protein powder'), [30, 'g', 'whey']); assert.deepEqual(line('1 stick butter'), [113, 'g', 'butter']);
 });

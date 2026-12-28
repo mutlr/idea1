@@ -110,7 +110,7 @@ export const RecipeCard = memo(function RecipeCard({ r, reason }) {
   return (
     <Pressable accessibilityRole="link" accessibilityLabel={r.title} testID="card" onPress={() => router.push(`/recipe/${r.id}`)} style={({ pressed: p }) => [{ flex: 1 }, p && { opacity: 0.8 }]}>
       <View style={s.art}><SvgXml xml={recipeArt(r)} width="100%" height="100%" /><RecipeBadge r={r} style={{ position: 'absolute', left: 8, top: 8 }} /></View>
-      <T weight={700} lines={1.2}>{r.title}</T>
+      <T weight={700} lines={1.2} numberOfLines={4}>{r.title}</T>
       {r.creator.name ? <T size={14} color={C.soft} style={{ marginTop: 3 }}>{r.creator.name}</T> : null}
       {n.protein != null ? <T weight={700} color={C.lingon} style={{ marginTop: 4 }}>{t('n.protein', { n: n.protein })}</T> : null}
       {meta ? <T size={14} color={C.soft}>{meta}</T> : null}

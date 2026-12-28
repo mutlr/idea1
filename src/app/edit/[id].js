@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, usePreventRemove, useRouter } from 'expo-router';
 import { UNITS } from '../../lib/units.js';
 import { parseNumber } from '../../lib/parse.js';
 import { CATEGORIES, matchIngredient } from '../../data/ingredients.js';
@@ -8,7 +8,7 @@ import { CUISINES, DIETS, estimateNutrition, ingredient, MEAL_TYPES, safeUrl, su
 import { t } from '../../i18n/index.js';
 import * as store from '../../store.js';
 import { Button, C, Choices, Empty, ErrorText, Field, H1, H2, H3, Hint, IconButton, Notice, RecipeBadge, Select, T } from '../../components/ui';
-import { Page, toast } from '../../components/screen';
+import { Page, Sheet, toast } from '../../components/screen';
 
 const MACROS = ['calories', 'protein', 'carbs', 'fat'];
 const num = (v) => { const n = Number(String(v).trim().replace(',', '.')); return String(v).trim() === '' || !Number.isFinite(n) || n < 0 ? null : n; };
@@ -37,8 +37,12 @@ export default function Edit() {
   return <Editor held={held} id={id} />;
 }
 function Editor({ held: { mode, recipe }, id }) {
-  const router = useRouter(), isDraft = id === 'draft', scroll = useRef(null), done = useRef(false);
-  const [f, setF] = useState(() => open(recipe));
+  const router = useRouter(), isDraft = id === 'draft', scroll = useRef(null), done = useRef(false), ingredientsTop = useRef(0);
+  const [start] = useState(() => open(recipe));
+  const [f, setF] = useState(start);
+  const [leave, setLeave] = useState(null); // how to go on leaving, once the user says so
+  // A draft is kept by itself. Changes to a saved recipe would be lost.
+  const release = usePreventRemove(!isDraft && f !== start && !leave?.sure, ({ repeat }) => setLeave({ go: repeat }));
   const [errors, setErrors] = useState({});
   // Diets and nutrition follow the ingredients until the user changes them.
   const touched = useRef({ diets: mode === 'edit', nutrition: mode === 'edit' || !recipe.nutrition.estimated });
@@ -65,19 +69,24 @@ function Editor({ held: { mode, recipe }, id }) {
   }));
   const macro = (key) => (v) => { touched.current.nutrition = true; setNote(false); setF((old) => ({ ...old, [key]: v, estimated: false })); };
 
-  useEffect(() => {
-    if (!isDraft) return undefined;
-    const timer = setTimeout(() => { if (!done.current) store.setDraft({ mode, recipe: close(recipe, f) }); }, 400);
-    return () => clearTimeout(timer);
-  }, [f, isDraft, mode, recipe]);
+  const keep = useRef(() => {});
+  keep.current = () => {
+    if (!isDraft || done.current) return;
+    // Nothing typed yet, so there is nothing to come back to.
+    const blank = mode === 'new' && ![f.title, f.creator, f.url, ...f.ingredients.map((i) => i.name + i.text), ...f.steps.map((x) => x.text)].some((v) => v.trim());
+    store.setDraft(blank ? null : { mode, recipe: close(recipe, f) });
+  };
+  useEffect(() => { const timer = setTimeout(() => keep.current(), 400); return () => clearTimeout(timer); }, [f]);
+  useEffect(() => () => keep.current(), []);
 
   const save = () => {
     const bad = filled(f).filter((i) => i.text.trim() && i.amount == null).map((i) => i.id);
     const found = { title: !f.title.trim() && 'title', url: f.url.trim() && !safeUrl(f.url.trim()) && 'link', ingredients: !filled(f).length ? 'ingredients' : bad.length && 'amount', bad };
     setErrors(found);
     if (found.title || found.url) return scroll.current?.scrollTo({ y: 0, animated: true });
-    if (found.ingredients) return toast(t(`edit.err.${found.ingredients}`));
+    if (found.ingredients) { scroll.current?.scrollTo({ y: ingredientsTop.current - 20, animated: true }); return toast(t(`edit.err.${found.ingredients}`)); }
     done.current = true;
+    release();
     const r = close(recipe, { ...f, ingredients: filled(f) });
     r.steps = r.steps.map((x) => x.trim()).filter(Boolean);
     store.saveRecipe(r);
@@ -87,6 +96,7 @@ function Editor({ held: { mode, recipe }, id }) {
   };
   const remove = () => {
     const kept = store.getSaved(id);
+    release();
     store.removeRecipe(id);
     router.dismissTo('/mine');
     toast(t('edit.deleted'), { label: t('common.undo'), run: () => store.saveRecipe(kept) });
@@ -106,7 +116,7 @@ function Editor({ held: { mode, recipe }, id }) {
         <Field label={t('edit.time')} value={f.time} onChangeText={put('time')} keyboardType="number-pad" style={{ flex: 1 }} />
       </View>
 
-      <H2 style={{ marginTop: 32 }}>{t('recipe.ingredients')}</H2>
+      <View onLayout={(e) => { ingredientsTop.current = e.nativeEvent.layout.y; }}><H2 style={{ marginTop: 32 }}>{t('recipe.ingredients')}</H2></View>
       {f.ingredients.map((i) => (
         <View key={i.id} testID="ingredient" style={{ gap: 8, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: C.line }}>
           <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -129,7 +139,7 @@ function Editor({ held: { mode, recipe }, id }) {
       <H2 style={{ marginTop: 32 }}>{t('recipe.steps')}</H2>
       {f.steps.map((step, n) => (
         <View key={step.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
-          <Field multiline accessibilityLabel={t('edit.step', { n: n + 1 })} value={step.text} onChangeText={(v) => setF((old) => ({ ...old, steps: old.steps.map((o) => (o.id === step.id ? { ...o, text: v } : o)) }))} style={{ flex: 1, marginTop: 0 }} />
+          <Field multiline accessibilityLabel={t('edit.step', { n: n + 1 })} placeholder={t('edit.step', { n: n + 1 })} value={step.text} onChangeText={(v) => setF((old) => ({ ...old, steps: old.steps.map((o) => (o.id === step.id ? { ...o, text: v } : o)) }))} style={{ flex: 1, marginTop: 0 }} />
           <IconButton icon="trash" label={t('edit.removeStep', { n: n + 1 })} onPress={() => setF((old) => ({ ...old, steps: old.steps.filter((o) => o.id !== step.id) }))} />
         </View>
       ))}
@@ -146,6 +156,7 @@ function Editor({ held: { mode, recipe }, id }) {
       <H3>{t('edit.diets')}</H3><Choices multi label={t('edit.diets')} selected={f.diets} onChange={(v) => { touched.current.diets = true; put('diets')(v); }} options={DIETS.map((d) => [d, t(`diet.${d}`)])} />
       <Hint>{t('edit.dietsHint')}</Hint>
       {mode === 'edit' ? <Button wide kind="danger" icon="trash" title={t('common.delete')} onPress={remove} style={{ marginTop: 32 }} /> : null}
+      {leave && !leave.sure ? <Sheet title={t('edit.leaveTitle')} onClose={() => setLeave(null)} footer={<><Button kind="danger" title={t('edit.leaveGo')} onPress={() => { release(); setLeave({ sure: true }); leave.go(); }} /><Button kind="primary" title={t('edit.leaveStay')} onPress={() => setLeave(null)} style={{ flex: 1 }} /></>}><T style={{ marginBottom: 14 }}>{t('edit.leaveHint')}</T></Sheet> : null}
     </Page>
   );
 }

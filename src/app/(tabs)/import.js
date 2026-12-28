@@ -30,7 +30,7 @@ export default function Import() {
     setBusy(true);
     try {
       const r = await importFromLink(found.url, store.settings());
-      if (r.recipe) { store.setDraft({ recipe: r.recipe, mode: 'review' }); setLink(''); router.push('/edit/draft'); } else { setAsked(r); setTextLink(r.known.url); toText(); }
+      if (r.recipe) { store.setDraft({ recipe: r.recipe, mode: 'review' }); setLink(''); router.push('/edit/draft'); } else if (r.reason === 'unreachable') setLinkError(r.reason); else { setAsked(r); setTextLink(r.known.url); toText(); }
     } catch (e) { console.warn(e); setLinkError('failed'); }
     setBusy(false);
   }, [router]);

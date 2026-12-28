@@ -54,6 +54,7 @@ await ctx.route((u) => u.port !== String(PORT), async (route) => {
   if (u.pathname.endsWith('/wp/v2/posts') && u.hostname === 'blog.example.com') return json(POSTS[u.searchParams.get('slug')] ?? []);
   if (u.pathname.endsWith('/wprm_recipe/77')) return json(WPRM);
   if (u.hostname === 'site.example.com' && u.pathname === '/soup') return route.fulfill({ headers, contentType: 'text/html', body: PAGE });
+  if (u.pathname === '/closed') return route.fulfill({ status: 403, headers, contentType: 'text/html', body: 'no' });
   if (u.hostname === 'www.googleapis.com') return u.searchParams.get('key') === 'good-key' ? json({ items: [{ snippet: YT }] }) : json({ error: {} }, 400);
   if (u.pathname === '/oembed') return json({ title: 'Crispy tofu bowl', author_name: 'Tofu Tester' });
   if (!u.hostname.endsWith('.supabase.co') || db.down) return route.abort();
@@ -125,8 +126,8 @@ await step('Recipe page: nutrition, servings, units, save, list', async () => {
   await card('Oven salmon').scrollIntoViewIfNeeded().catch(() => {}); await go('/recipe/sample-dill-salmon'); await h('Oven salmon'); await shot('recipe');
   assert.match(await id('fact-protein').innerText(), /49/); assert.match(await id('ingredients').innerText(), /350 g[\s\S]*lohi/);
   await btn('More servings').tap(); await btn('More servings').tap(); assert.match(await id('servings').innerText(), /4/); assert.match(await id('ingredients').innerText(), /700 g/); await btn('US').tap(); assert.match(await id('ingredients').innerText(), /lb/); await btn('Metric').tap();
-  await btn('Open original').tap(); await says('fictional creator'); await btn('Save').tap(); await says('Saved to My recipes'); await btn('Saved').tap(); await btn('Undo').tap(); await btn('Saved').waitFor();
-  await btn('Add to shopping list').tap(); await btn('View list').tap(); await h('Shopping list'); assert.match(await id('item').filter({ hasText: 'potato' }).innerText(), /1 kg/);
+  assert.equal(await btn('Open original').count(), 0, 'a sample has no original'); await btn('Save').tap(); await says('Saved to My recipes'); await btn('Saved').tap(); await btn('Undo').tap(); await btn('Saved').waitFor();
+  await btn('Add to shopping list').tap(); await btn('Add to shopping list').waitFor({ state: 'detached' }); await btn('Added. View shopping list').tap(); await h('Shopping list'); assert.match(await id('item').filter({ hasText: 'potato' }).innerText(), /1 kg/);
 });
 await step('Shopping list: add, combine, tick, edit, undo, prices', async () => {
   const n = await id('item').count(); await field('Add an item').fill('500 g perunaa'); await btn('Add').tap(); await says('Combined with'); assert.equal(await id('item').count(), n); assert.match(await id('item').filter({ hasText: 'potato' }).innerText(), /1\.5 kg/);
@@ -139,13 +140,13 @@ await step('Shopping list: add, combine, tick, edit, undo, prices', async () => 
 const importing = async (link) => { await go('/import'); await field('Recipe link').fill(link); await btn('Get recipe').tap(); };
 await step('Import: recipe sites with and without WordPress', async () => {
   await importing('https://blog.example.com/plugin-stew/'); await h('Check before saving'); assert.equal(await field('Title').inputValue(), 'Plugin & stew'); assert.equal(await field('Calories (kcal)').inputValue(), '465'); assert.equal(await id('ingredient').count(), 2); await shot('review'); await btn('Save recipe').tap(); await h('Plugin & stew');
-  await importing('https://blog.example.com/card-pasta/'); await h('Check before saving'); assert.equal(await field('Time (min)').inputValue(), '70'); await btn('Back').tap(); await says('Card pasta'); await btn('Discard').tap(); await says('Recipe discarded');
+  await importing('https://blog.example.com/card-pasta/'); await h('Check before saving'); assert.equal(await field('Minutes').inputValue(), '70'); await btn('Back').tap(); await says('Card pasta'); await btn('Discard').tap(); await says('Recipe discarded');
   await importing('https://site.example.com/soup'); await h('Check before saving'); assert.equal(await field('Title').inputValue(), 'Page soup'); await btn('Save recipe').tap(); await h('Page soup');
-  await importing('https://site.example.com/closed'); await says('doesn’t let the app read'); await importing('hello'); await says('doesn’t look like a link');
+  await importing('https://site.example.com/closed'); await says('doesn’t let the app read'); await importing('https://nowhere.example.com/x'); await says('Couldn’t reach this site'); await importing('hello'); await says('doesn’t look like a link');
 });
 await step('Import: YouTube, TikTok and Instagram', async () => {
-  await importing('https://youtu.be/abc12345678'); await says('Tofu Tester'); await btn('Read text').tap(); await says('Paste the text first'); await field('Caption or recipe text').fill('200 g tofu\n1 dl rice\n1. Fry the tofu.'); await btn('Read text').tap(); await h('Check before saving'); assert.equal(await field('Title').inputValue(), 'Crispy tofu bowl'); assert.equal(await id('ingredient').count(), 2); await btn('Save recipe').tap(); await h('Crispy tofu bowl');
-  await go('/import'); await btn('Import settings').tap(); await field('YouTube API key').fill('good-key'); await btn('Save').tap(); await says('settings saved'); await importing('https://youtu.be/abc12345678'); await h('Check before saving'); assert.equal(await id('ingredient').count(), 2);
+  await importing('https://youtu.be/abc12345678'); await says('Tofu Tester'); await btn('Turn into a recipe').tap(); await says('Paste the text first'); await field('Caption or recipe text').fill('200 g tofu\n1 dl rice\n1. Fry the tofu.'); await btn('Turn into a recipe').tap(); await h('Check before saving'); assert.equal(await field('Title').inputValue(), 'Crispy tofu bowl'); assert.equal(await id('ingredient').count(), 2); await btn('Save recipe').tap(); await h('Crispy tofu bowl');
+  await go('/import'); await btn('YouTube settings').tap(); await field('YouTube API key').fill('good-key'); await btn('Save').tap(); await says('settings saved'); await importing('https://youtu.be/abc12345678'); await h('Check before saving'); assert.equal(await id('ingredient').count(), 2);
   await importing('https://www.tiktok.com/@cook/video/7'); await says('take a screenshot'); await shot('tiktok'); await importing('https://www.instagram.com/reel/abc/'); await says('Instagram doesn’t'); await btn('Choose screenshots').waitFor();
 });
 await step('My recipes: type one in, validate, edit, delete, group and search', async () => {
@@ -155,6 +156,13 @@ await step('My recipes: type one in, validate, edit, delete, group and search', 
   await btn('Edit').tap(); await h('Edit recipe'); await field('Title').fill('Oat porridge'); await btn('Save recipe').tap(); await h('Oat porridge'); await btn('Edit').tap(); await btn('Delete').tap(); await h('My recipes'); await says('Recipe deleted'); assert.equal(await card('Oat porridge').count(), 0); await btn('Undo').tap(); await card('Oat porridge').waitFor();
   await btn('Meal').tap(); await h('Breakfast'); await shot('mine'); await field('Search my recipes').or(page.getByRole('textbox')).first().fill('porridge'); assert.equal(await id('card').count(), 1);
   await btn('Add recipe').tap(); await field('Recipe text').fill('Egg toast\n2 eggs\n2 slices rye bread\n1. Fry the eggs.'); await btn('Turn into a recipe').tap(); await btn('Save recipe').tap(); await h('Egg toast'); await go('/mine'); await card('Egg toast').waitFor();
+});
+await step('Nothing gets lost: leaving the editor, own recipes, blank forms', async () => {
+  await go('/mine'); await btn('Add recipe').tap(); await btn('Type it in').tap(); await h('New recipe'); await btn('Back').tap(); await h('My recipes'); await tab('Import'); await h('Import a recipe'); assert.equal(await btn('Continue editing').count(), 0, 'a blank form is not a draft');
+  await tab('My recipes'); await btn('Add recipe').tap(); await btn('Type it in').tap(); await field('Title').fill('Half done soup'); await btn('Back').tap(); await tab('Import'); await says('Half done soup'); await btn('Continue editing').tap(); assert.equal(await field('Title').inputValue(), 'Half done soup'); await btn('Back').tap(); await btn('Discard').tap();
+  await go('/mine'); await card('Crispy tofu bowl').first().tap(); await btn('Edit').waitFor(); assert.equal(await btn('Saved').count(), 0, 'one tap must not delete the only copy'); await btn('Open original').waitFor();
+  await btn('Edit').tap(); await h('Edit recipe'); await btn('Back').tap(); await h('Crispy tofu bowl'); await btn('Edit').tap(); await field('Title').fill('Changed'); await btn('Back').tap(); await says('Leave without saving?'); await shot('leave'); await btn('Keep editing').tap(); assert.equal(await field('Title').inputValue(), 'Changed'); await btn('Back').tap(); await btn('Leave').tap(); await h('Crispy tofu bowl');
+  await btn('Edit').tap(); await field('Servings').fill('6'); await btn('Save recipe').tap(); await btn('Edit').waitFor(); assert.match(await id('servings').innerText(), /6/); await btn('Edit').tap(); await field('Servings').fill('2'); await btn('Save recipe').tap(); await btn('Edit').waitFor();
 });
 const searchAi = async (q) => { await field('What do you want to eat?').fill(q); await btn('Find recipes').tap(); };
 await step('Plus: locked, sign in with a code, unlocked', async () => {
@@ -174,6 +182,10 @@ await step('Plus: only an editor adds to the shared library', async () => {
 await step('Account: sign out, email link, delete', async () => {
   await go('/account'); await btn('Sign out').tap(); await field('Email').waitFor(); const link = `/account#access_token=${db.token}&refresh_token=r&expires_in=3600`; await go(link); await says('asked for on another phone'); assert.equal(await id('plan').count(), 0);
   await field('Email').fill('cook@example.com'); await btn('Email me').tap(); await says('We emailed'); await go(link); await id('plan').waitFor(); await btn('Delete account').tap(); await id('delete-yes').tap(); await field('Email').waitFor(); assert.ok(db.deleted); await go('/mine'); await card('Egg toast').waitFor();
+});
+await step('Mistakes: double taps, unknown links, undo on the list', async () => {
+  await go('/list'); const n = await id('item').count(); await go('/recipe/sample-chicken-skewers'); const b = await btn('Add to shopping list').boundingBox(); await page.touchscreen.tap(b.x + 60, b.y + 20); await btn('Undo').tap(); await btn('Add to shopping list').waitFor(); await go('/list'); assert.equal(await id('item').count(), n);
+  await go('/nowhere'); await h('What are you cooking?');
 });
 await step('Controls are big enough and fit on small phones', async () => {
   for (const w of [320, 360]) { await page.setViewportSize({ width: w, height: 700 }); for (const p of ['/', '/import', '/mine', '/add', '/ai', '/account', '/list', '/recipe/sample-dill-salmon']) {
