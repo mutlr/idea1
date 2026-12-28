@@ -60,6 +60,7 @@ function SignedIn({ email }) {
   return <>
     <T color={C.soft} style={{ marginTop: 8 }}>{t('account.as', { email })}</T>
     <View testID="plan" style={{ marginTop: 18, marginBottom: 6, padding: 16, borderRadius: 14, backgroundColor: C.white }}><H2>{t(plus ? 'account.plus' : 'account.free')}</H2><T style={{ marginTop: 3 }}>{until ? t('account.until', { date: until }) : t(plus ? 'account.plusHint' : 'account.freeHint')}</T>{plus ? <Button kind="primary" title={t('ai.open')} onPress={() => router.push('/ai')} style={{ marginTop: 14, alignSelf: 'flex-start' }} /> : null}</View>
+    <Button wide title={t('plus.see')} onPress={() => router.push('/plus')} style={{ marginTop: 10 }} />
     <BackupCard email={email} plus={plus} />
     <Hint>{t(plus ? 'account.localPlus' : 'account.local')}</Hint>
     <Button wide title={t('account.signOut')} onPress={async () => { await cloud.signOut(); toast(t('account.signedOut')); }} style={{ marginTop: 22 }} />

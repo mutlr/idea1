@@ -69,6 +69,7 @@ export default function Recipe() {
         {own ? <Button icon="edit" title={t('common.edit')} onPress={() => router.push(`/edit/${r.id}`)} style={x.action} /> : null}
         {url ? <Button icon="open" title={t('recipe.open')} onPress={open} style={x.action} /> : null}
       </View>
+      {r.ingredients.length ? <Button wide icon="swap" title={t('swap.entry')} onPress={() => router.push(`/swap/${r.id}`)} style={{ marginTop: 10 }} /> : null}
       {own && cloud.member()?.editor ? <Button wide icon="plus" title={t('library.add')} busy={busy} onPress={publish} style={{ marginTop: 10 }} /> : null}
       {tags.length ? <T size={15} color={C.soft} style={{ marginTop: 16 }}>{tags.join(' · ')}</T> : null}
 

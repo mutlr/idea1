@@ -8,8 +8,9 @@ import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { handle } from '../supabase/functions/ai-search/handler.js';
+import { handle as cook } from '../supabase/functions/ai-cook/handler.js';
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
-const PORT = 8097, URL0 = `http://localhost:${PORT}`, SHOTS = process.env.SHOTS, ROOT = new URL('../dist-web', import.meta.url).pathname;
+const PORT = Number(process.env.PORT) || 8097, URL0 = `http://localhost:${PORT}`, SHOTS = process.env.SHOTS, ROOT = new URL('../dist-web', import.meta.url).pathname;
 const TYPES = { js: 'text/javascript', html: 'text/html', ttf: 'font/ttf', png: 'image/png' };
 const server = createServer((q, r) => {
   let f = ROOT + decodeURIComponent(q.url.split('?')[0]);
@@ -42,6 +43,14 @@ const behind = async (url, o) => {
   return json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ results }) }] } }] });
 };
 
+/** Stands in for the AI behind the plan, smart import and swaps. */
+const ai = { answer: null, asked: [] };
+const behindCook = async (url, o) => {
+  if (!url.includes('generativelanguage')) return behind(url, o);
+  const input = JSON.parse(o.body).contents[0].parts[0].text; ai.asked.push(input);
+  return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(ai.answer(input)) }] } }] }));
+};
+
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 const opened = [];
@@ -70,6 +79,10 @@ await ctx.route((u) => u.port !== String(PORT), async (route) => {
   if (u.pathname === '/rest/v1/library_recipes') return json(db.library);
   if (u.pathname === '/functions/v1/ai-search') {
     const res = await handle(new Request(u, { method: 'POST', headers: { authorization: auth }, body: req.postData() }), { url: 'https://db', publicKey: 'p', secretKey: 's', aiKey: 'k', origin: '*' }, behind);
+    return route.fulfill({ status: res.status, headers, contentType: 'application/json', body: await res.text() });
+  }
+  if (u.pathname === '/functions/v1/ai-cook') {
+    const res = await cook(new Request(u, { method: 'POST', headers: { authorization: auth }, body: req.postData() }), { url: 'https://db', publicKey: 'p', secretKey: 's', aiKey: 'k', origin: '*' }, behindCook);
     return route.fulfill({ status: res.status, headers, contentType: 'application/json', body: await res.text() });
   }
   return route.abort();
@@ -187,8 +200,44 @@ await step('Mistakes: double taps, unknown links, undo on the list', async () =>
   await go('/list'); const n = await id('item').count(); await go('/recipe/sample-chicken-skewers'); const b = await btn('Add to shopping list').boundingBox(); await page.touchscreen.tap(b.x + 60, b.y + 20); await btn('Undo').tap(); await btn('Add to shopping list').waitFor(); await go('/list'); assert.equal(await id('item').count(), n);
   await go('/nowhere'); await h('What are you cooking?');
 });
+const asMember = async () => { db.member = { plan: 'plus', ends_at: null, editor: false }; await go(); await page.evaluate((access) => { localStorage.access = access; localStorage.session = JSON.stringify({ refresh: 'r', until: Date.now() + 3.6e6, email: 'cook@example.com' }); }, db.token); await go('/account'); await page.waitForTimeout(300); };
+await step('Plus tools are locked without Plus', async () => {
+  await go('/plan'); await says('part of Plus'); assert.equal(await btn('Plan my week').count(), 0); await go('/swap/sample-dill-salmon'); await says('part of Plus'); assert.equal(await btn('Find swaps').count(), 0);
+  await go('/import'); await btn('Clean up with AI').tap(); await h('Munchlore Plus'); await says('Ingredient swaps'); await shot('plus'); await btn('Sign in').tap(); await h('Account');
+});
+await step('Plus: plan a week, change it, and fill the shopping list', async () => {
+  await asMember(); await go(); await page.getByRole('link', { name: 'Plan my week' }).tap(); await h('Weekly meal plan');
+  await field('Calories a day').fill('99'); await btn('Plan my week').tap(); await says('from 1000 to 6000'); await field('Calories a day').fill('2000'); await field('Protein a day (g)').fill('140'); await page.getByRole('checkbox', { name: 'Snack' }).tap(); await btn('More people').tap(); assert.match(await id('people').innerText(), /2 people/); await field('Anything else? (optional)').fill('no fish on day 1'); await shot('plan-setup');
+  // The AI leaves day 7 out and names one recipe that doesn't exist. The app has to fill both in.
+  ai.answer = (input) => { const rows = input.split('\n').filter((l) => l.startsWith('{')).map((l) => JSON.parse(l)); const of = (m) => rows.filter((r) => r.meals.includes(m)); return { picks: [1, 2, 3, 4, 5, 6].flatMap((day) => ['breakfast', 'lunch', 'dinner', 'snack'].map((meal) => ({ day, meal, n: day === 3 && meal === 'dinner' ? 999 : of(meal)[day % of(meal).length].n }))) }; };
+  await btn('Plan my week').tap(); await btn('Add the week to my shopping list').waitFor(); assert.match(ai.asked.at(-1), /no fish on day 1/); assert.equal(await id('day').count(), 7); assert.equal(await id('meal').count(), 28); await shot('plan-week');
+  const kcal = (await id('day-total').allInnerTexts()).map((x) => +x.match(/([\d,]+) kcal/)[1].replace(',', '')); assert.ok(kcal.every((n) => Math.abs(n - 2000) < 300), String(kcal));
+  await page.getByRole('button', { name: /^Change / }).first().tap(); await shot('plan-change'); const other = id('other').first(), name = (await other.innerText()).split('\n')[0]; await other.tap(); await page.waitForTimeout(400); assert.ok((await id('meal').first().innerText()).includes(name));
+  const firstTotal = await id('day-total').first().innerText(); await page.getByRole('button', { name: /^Change / }).first().tap(); await page.locator('[role=radio][aria-checked=false]:visible', { hasText: /^(2|½)$/ }).last().tap(); await btn('Close').last().tap(); await page.waitForTimeout(400); assert.notEqual(await id('day-total').first().innerText(), firstTotal);
+  await page.getByRole('button', { name: /^Change / }).first().tap(); await btn('Remove meal').tap(); await says('Meal removed'); assert.equal(await id('meal').count(), 27); await btn('Undo').tap(); await page.waitForTimeout(100); assert.equal(await id('meal').count(), 28);
+  await go('/list'); const before = await id('item').count(); await go('/plan'); await btn('Add the week to my shopping list').tap(); await btn('Added. View shopping list').waitFor(); await btn('Undo').tap(); await btn('Add the week to my shopping list').tap(); await btn('Added. View shopping list').tap(); await h('Shopping list'); assert.ok(await id('item').count() > before + 10);
+  await go('/plan'); await btn('New plan').tap(); assert.equal(await field('Calories a day').inputValue(), '2000'); db.verdict = 'limit'; await btn('Plan my week').tap(); await says('Try again tomorrow'); db.verdict = null; await btn('Keep the plan I have').tap(); assert.equal(await id('day').count(), 7);
+});
+await step('Plus: smart import cleans up messy text', async () => {
+  const messy = 'POV u found THE bowl 🤤🤤 follow 4 more\nso its like 2 chicken breasts (300g ish) + a cup of rice n some soy sauce!!\nfry it. rice. done lol #fyp';
+  ai.answer = (input) => { assert.ok(input.includes('2 chicken breasts')); return { title: 'Chicken rice bowl', creator: '', servings: null, minutes: null, cuisine: 'other', meals: ['dinner'], kcal: null, protein_g: null, carbs_g: null, fat_g: null, ingredients: [{ name: 'chicken breast', food: 'chicken breast', amount: 300, unit: 'g', note: '' }, { name: 'rice', food: 'rice', amount: 1, unit: 'cup', note: '' }, { name: 'soy sauce', food: 'soy sauce', amount: null, unit: 'pcs', note: '' }], steps: ['Fry the chicken.', 'Cook the rice.'] }; };
+  await go('/import'); await btn('Clean up with AI').tap(); await says('Paste the text first'); await field('Caption or recipe text').fill(messy); await field('Link to the original (optional)').fill('https://www.tiktok.com/@cook/video/7'); await shot('smart-import'); await btn('Clean up with AI').tap(); await h('Check before saving');
+  assert.equal(await field('Title').inputValue(), 'Chicken rice bowl'); assert.equal(await id('ingredient').count(), 3); assert.notEqual(await field('Protein (g)').inputValue(), ''); await shot('smart-import-result'); await btn('Save recipe').tap(); await h('Chicken rice bowl'); await btn('Open original').waitFor();
+  ai.answer = () => ({ title: '', ingredients: [], steps: [] }); await go('/import'); await field('Caption or recipe text').fill('nice weather'); await btn('Clean up with AI').tap(); await says('No ingredients or steps found');
+  ai.answer = () => { throw new Error('AI down'); }; await go('/add'); await field('Recipe text').fill('2 eggs\n1. Boil.'); await btn('Clean up with AI').tap(); await says('AI didn’t answer'); await btn('Turn into a recipe').tap(); await h('Check before saving'); await btn('Back').tap(); await go('/import'); await btn('Discard').tap();
+});
+await step('Plus: ingredient swaps make a new recipe', async () => {
+  const find = async (goal) => { await page.getByRole('radio', { name: goal }).tap(); await btn('Find swaps').tap(); };
+  ai.answer = (input) => { assert.match(input, /salmon/); return { swaps: [{ n: 0, name: 'rainbow trout', food: 'rainbow trout', amount: 350, unit: 'g', note: '', reason: 'Usually costs less than salmon' }, { n: 77, name: 'x', food: 'x', amount: 1, unit: 'g', note: '', reason: '' }], steps: [{ n: 1, text: 'Lay the trout in a dish.' }] }; };
+  await go('/recipe/sample-dill-salmon'); await btn('Swap ingredients with AI').tap(); await h('Swap ingredients'); await find('Cheaper'); await says('1 swap'); await says('Lay the trout'); await shot('swap'); await btn('Save as a new recipe').tap(); await h('Oven salmon with dill potatoes (cheaper)'); assert.match(await id('ingredients').innerText(), /trout/); await btn('Edit').waitFor();
+  await go('/swap/sample-dill-salmon'); await page.getByRole('radio', { name: 'Lactose-free' }).tap(); await says('already lactose-free');
+  ai.answer = () => ({ swaps: [{ n: 1, name: 'white beans', food: 'canned white beans', amount: 400, unit: 'g', note: '', reason: 'More protein than potato' }], steps: [] }); await find('More protein'); await says('Per serving, estimated'); const [now, was] = [await id('new-protein').innerText(), 49]; assert.ok(parseInt(now, 10) > was); await shot('swap-protein');
+  ai.answer = () => ({ swaps: [], steps: [] }); await btn('Find swaps').tap(); await says('No good swaps found'); assert.equal(await btn('Save as a new recipe').count(), 0);
+  // The AI misses the quark, so the app must not call the result lactose-free.
+  ai.answer = () => ({ swaps: [{ n: 1, name: 'oat drink', food: 'oat drink', amount: 2, unit: 'tbsp', note: '', reason: 'No lactose' }], steps: [] }); await go('/swap/sample-bilberry-quark'); await find('Lactose-free'); await says('instead of'); assert.equal(await page.getByText('No lactose found').count(), 0); await shot('swap-lactose'); await btn('Save as a new recipe').tap(); await h('(changed)');
+});
 await step('Controls are big enough and fit on small phones', async () => {
-  for (const w of [320, 360]) { await page.setViewportSize({ width: w, height: 700 }); for (const p of ['/', '/import', '/mine', '/add', '/ai', '/account', '/list', '/family', '/stores', '/recipe/sample-dill-salmon']) {
+  for (const w of [320, 360]) { await page.setViewportSize({ width: w, height: 700 }); for (const p of ['/', '/import', '/mine', '/add', '/ai', '/account', '/list', '/family', '/stores', '/recipe/sample-dill-salmon', '/plus', '/plan', '/swap/sample-dill-salmon']) {
     await go(p); await page.waitForTimeout(150); const bad = await page.evaluate(() => [...document.querySelectorAll('[role=button],[role=link],[role=checkbox],a,input,textarea')].filter((e) => e.offsetParent).map((e) => [e.getBoundingClientRect(), e.outerHTML.slice(0, 90)]).filter(([r]) => r.width && (r.height < 40 || r.width < 40)).map((x) => x[1])); assert.deepEqual(bad, [], p);
     const wide = await page.evaluate(() => [...document.querySelectorAll('[dir=auto]')].filter((e) => e.offsetParent && e.getBoundingClientRect().right > innerWidth + 1 && !e.closest('[aria-label="Meal"],[aria-label="Choose foods"]')).map((e) => e.textContent.slice(0, 50))); assert.deepEqual(wide, [], p); if (w === 320) await shot(`small${p.replace(/\W/g, '-')}`); } }
 });

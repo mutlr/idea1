@@ -66,6 +66,9 @@ export default function Discover() {
       <Pressable accessibilityRole="link" accessibilityLabel={t('ai.entry')} onPress={() => router.push('/ai')} style={({ pressed }) => [x.ask, pressed && { opacity: 0.6 }]}>
         <Icon name="spark" /><T weight={600} color={C.navy} style={{ textDecorationLine: 'underline' }}>{t('ai.entry')}</T><Badge style={{ backgroundColor: C.cloud, alignSelf: 'center' }}>{t('ai.plus')}</Badge>
       </Pressable>
+      <Pressable accessibilityRole="link" accessibilityLabel={t('plan.entry')} onPress={() => router.push('/plan')} style={({ pressed }) => [x.ask, { marginTop: 0 }, pressed && { opacity: 0.6 }]}>
+        <Icon name="calendar" /><T weight={600} color={C.navy} style={{ textDecorationLine: 'underline' }}>{t('plan.entry')}</T><Badge style={{ backgroundColor: C.cloud, alignSelf: 'center' }}>{t('ai.plus')}</Badge>
+      </Pressable>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={x.row} contentContainerStyle={x.rowIn} accessibilityLabel={t('browse.meals')}>
         {meal('', t('browse.all'))}{MEAL_TYPES.map((m) => meal(m, t(`meal.${m}`)))}
       </ScrollView>

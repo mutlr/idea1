@@ -1,9 +1,10 @@
-/** Accounts, the Plus plan, the shared library and AI search. Every call to the server is here. */
+/** Accounts, the Plus plan, the shared library and the AI tools. Every call to the server is here. */
 import * as Linking from 'expo-linking';
 import config from './config.js';
 import * as store from './store.js';
 import { makeRecipe } from './lib/recipe.js';
 import { timeLimit } from './lib/net.js';
+import { dayAt } from './lib/plan.js';
 
 export const ready = () => Boolean(config.url && config.key);
 export const session = () => store.session();
@@ -111,6 +112,17 @@ export async function aiSearch(query, recipes) {
   if (results.some((x) => !find(x.id))) await refreshLibrary().catch(() => {}); // added since the app was opened
   return results.map((x) => ({ reason: x.reason, recipe: find(x.id) })).filter((x) => x.recipe);
 }
+
+/** The other AI tools. The server checks the plan and the daily limit, as for a search. */
+const cook = async (body) => call('/functions/v1/ai-cook', { method: 'POST', token: await token(), body, timeout: 55000 });
+/** `request`: { start, days, meals, goal, diets, wishes }. Returns which recipe goes where: [{ day, meal, id }] */
+export async function aiPlan({ start, days, meals, goal, diets, wishes }, recipes) {
+  const { picks } = await cook({ task: 'plan', days, weekday: dayAt(start).getDay(), meals, kcal: goal.kcal, protein_g: goal.protein, diets, wishes, recipes: recipes.filter((r) => !r.id.startsWith('lib-')).slice(0, 200).map(facts) });
+  if (picks.some((p) => !recipes.some((r) => r.id === p.id))) await refreshLibrary().catch(() => {}); // added since the app was opened
+  return picks;
+}
+export const aiRead = async (text) => (await cook({ task: 'read', text })).recipe;
+export const aiSwap = (goal, r) => cook({ task: 'swap', goal, recipe: { title: r.title, servings: r.servings, diets: r.diets, ingredients: r.ingredients.map(({ name, amount, unit, note }) => ({ name, amount, unit, note })), steps: r.steps } });
 
 /** Backup and sync; src/sync.js decides what to send. */
 const rpc = async (name, body = {}) => call(`/rest/v1/rpc/${name}`, { method: 'POST', token: await token(), body, timeout: 30000 });

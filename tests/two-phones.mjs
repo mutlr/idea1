@@ -86,6 +86,10 @@ await step('Restore: a new phone gets everything, and both stay the same', async
   await anna2.go('/list'); await anna2.tick(/milk/); await anna2.says('In the basket'); await anna2.page.waitForTimeout(2500); await anna.go('/list'); await anna.says('In the basket'); await anna.tick(/milk/);
   await anna.page.waitForTimeout(2500); await anna.go('/mine'); await anna.id('card').first().tap(); await anna.btn('Saved').tap(); await anna.says('Removed from'); await anna.page.waitForTimeout(2500); await anna2.go('/mine'); await anna2.says('No saved recipes yet'); await anna2.go('/list'); await anna2.item('milk').waitFor();
 });
+await step('Backup: the meal plan too', async () => {
+  await anna.page.evaluate(() => { localStorage.plan = JSON.stringify({ start: '2026-12-28', days: [], note: 'my week' }); }); await anna.go('/account'); await anna.says('Last backed up'); await anna.page.waitForTimeout(1500); await anna2.go('/account'); await anna2.page.waitForTimeout(1500);
+  assert.equal(await anna2.page.evaluate(() => JSON.parse(localStorage.plan ?? '{}').note), 'my week'); await anna2.page.evaluate(() => localStorage.removeItem('plan')); await anna2.go('/account'); await anna2.page.waitForTimeout(1500); await anna.go('/account'); await anna.page.waitForTimeout(1500); assert.equal(await anna.page.evaluate(() => localStorage.plan ?? null), null);
+});
 await step('Backup: off, on, and offline', async () => {
   await anna.go('/account'); await anna.btn('Turn off').tap(); await anna.says('stays only on this phone'); await anna.go('/list'); await anna.add('salt'); await anna.page.waitForTimeout(2500); assert.equal((await live('personal')).length, 2);
   await anna.go('/account'); await anna.btn('Turn on').tap(); await anna.says('Last backed up'); await anna.page.waitForTimeout(500); assert.equal((await live('personal')).length, 3);
