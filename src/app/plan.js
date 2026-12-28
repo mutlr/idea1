@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import * as cloud from '../cloud.js';
 import * as store from '../store.js';
 import { everyRecipe, findRecipe } from '../library.js';
+import { SAMPLES } from '../data/samples.js';
 import { recipeArt } from '../lib/art.js';
 import { DIETS } from '../lib/recipe.js';
 import { allowed, buildPlan, changeMeal, choices, dayAt, dayKey, dayTotals, PLAN_MEALS, planToList, removeMeal, setPortions } from '../lib/plan.js';
@@ -49,7 +50,7 @@ function Setup({ old, onDone }) {
     <Page back="/" key="setup">
       <H1>{t('plan.title')}</H1><T color={C.soft} style={{ marginTop: 8 }}>{t('plan.lead')}</T>
       {old ? <Button small kind="quiet" icon="back" title={t('plan.keep')} onPress={onDone} style={{ alignSelf: 'flex-start', marginTop: 8, marginLeft: -15 }} /> : null}
-      {!ai.open ? <PlusNotice /> : <>
+      {!ai.open ? <><PlusNotice /><Example /></> : <>
         <View style={{ flexDirection: 'row', gap: 12 }}>
           <Field label={t('plan.kcal')} value={f.kcal} onChangeText={put('kcal')} keyboardType="number-pad" placeholder="2000" maxLength={5} error={err('kcal')} style={{ flex: 1 }} />
           <Field label={t('plan.protein')} value={f.protein} onChangeText={put('protein')} keyboardType="number-pad" placeholder="120" maxLength={4} error={err('protein')} style={{ flex: 1 }} />
@@ -69,6 +70,30 @@ function Setup({ old, onDone }) {
         <ErrorText>{ai.error}</ErrorText>
       </>}
     </Page>
+  );
+}
+
+function MealLine({ m }) {
+  const router = useRouter(), r = findRecipe(m.recipeId);
+  return (
+    <Pressable accessibilityRole="link" accessibilityLabel={m.title} onPress={() => router.push(`/recipe/${m.recipeId}`)} style={({ pressed }) => [x.open, pressed && { opacity: 0.6 }]}>
+      <View style={x.art}>{r ? <SvgXml xml={recipeArt(r)} width="100%" height="100%" /> : null}</View>
+      <View style={{ flex: 1 }}><T size={14} color={C.soft} lines={1.2}>{t(`meal.${m.meal}`)} · {portions(m.portions)}</T><T weight={600} lines={1.25} style={{ marginTop: 2 }}>{r?.title ?? m.title}</T>{r ? null : <T size={14} color={C.lingon}>{t('plan.gone')}</T>}</View>
+    </Pressable>
+  );
+}
+
+/** For people without Plus: one day of sample recipes, with portions worked out the way a real plan does it. */
+const EXAMPLE = { goal: { kcal: 2000, protein: 130 }, picks: { breakfast: 'apple-oats', lunch: 'prawn-noodles', dinner: 'chicken-traybake', snack: 'bean-brownies' } };
+function Example() {
+  const [{ days: [meals] }] = useState(() => buildPlan(Object.entries(EXAMPLE.picks).map(([meal, id]) => ({ day: 1, meal, id: `sample-${id}` })), SAMPLES, { start: dayKey(new Date()), days: 1, meals: PLAN_MEALS, goal: EXAMPLE.goal, people: 1, diets: [] }));
+  return (
+    <View testID="example" style={{ marginTop: 28 }}>
+      <H2>{t('plan.example')}</H2>
+      <T size={15} weight={600} color={C.soft} style={{ marginTop: 2, marginBottom: 4 }}>{t('plan.dayTotal', dayTotals(meals, findRecipe))}</T>
+      {meals.map((m) => <View key={m.id} style={x.meal}><MealLine m={m} /></View>)}
+      <Hint style={{ marginTop: 12 }}>{t('plan.exampleHint', EXAMPLE.goal)}</Hint>
+    </View>
   );
 }
 
@@ -98,13 +123,9 @@ function Week({ plan, onNew }) {
           <H2>{date(dayAt(plan.start, d), { weekday: 'long', day: 'numeric', month: 'long' })}</H2>
           <T testID="day-total" size={15} weight={600} color={C.soft} style={{ marginTop: 2, marginBottom: 4 }}>{meals.length ? t('plan.dayTotal', totals[d]) : t('plan.noMeals')}</T>
           {meals.map((m) => {
-            const r = findRecipe(m.recipeId);
             return (
               <View key={m.id} testID="meal" style={x.meal}>
-                <Pressable accessibilityRole="link" accessibilityLabel={m.title} onPress={() => router.push(`/recipe/${m.recipeId}`)} style={({ pressed }) => [x.open, pressed && { opacity: 0.6 }]}>
-                  <View style={x.art}>{r ? <SvgXml xml={recipeArt(r)} width="100%" height="100%" /> : null}</View>
-                  <View style={{ flex: 1 }}><T size={14} color={C.soft} lines={1.2}>{t(`meal.${m.meal}`)} · {portions(m.portions)}</T><T weight={600} lines={1.25} style={{ marginTop: 2 }}>{r?.title ?? m.title}</T>{r ? null : <T size={14} color={C.lingon}>{t('plan.gone')}</T>}</View>
-                </Pressable>
+                <MealLine m={m} />
                 <IconButton icon="swap" label={t('plan.change', { name: m.title })} onPress={() => setEditing({ d, id: m.id })} />
               </View>
             );

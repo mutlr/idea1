@@ -204,7 +204,7 @@ await step('Mistakes: double taps, unknown links, undo on the list', async () =>
 });
 const asMember = async () => { db.member = { plan: 'plus', ends_at: null, editor: false }; await go(); await page.evaluate((access) => { localStorage.access = access; localStorage.session = JSON.stringify({ refresh: 'r', until: Date.now() + 3.6e6, email: 'cook@example.com' }); }, db.token); await go('/account'); await page.waitForTimeout(300); };
 await step('Plus tools are locked without Plus', async () => {
-  await go('/plan'); await says('part of Plus'); assert.equal(await btn('Plan my week').count(), 0); await go('/swap/sample-dill-salmon'); await says('part of Plus'); assert.equal(await btn('Find swaps').count(), 0);
+  await go('/plan'); await says('part of Plus'); await says('An example day'); await shot('plan-example'); assert.equal(await btn('Plan my week').count(), 0); await go('/swap/sample-dill-salmon'); await says('part of Plus'); assert.equal(await btn('Find swaps').count(), 0);
   await go('/import'); await btn('Clean up with AI').tap(); await h('Munchlore Plus'); await says('Ingredient swaps'); await shot('plus'); await btn('Sign in').tap(); await h('Account');
 });
 await step('Plus: plan a week, change it, and fill the shopping list', async () => {
