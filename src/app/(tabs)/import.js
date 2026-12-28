@@ -11,6 +11,7 @@ import { t } from '../../i18n/index.js';
 import * as store from '../../store.js';
 import { Button, C, Field, H1, H2, Hint, Icon, Notice, T } from '../../components/ui';
 import { Page, toast } from '../../components/screen';
+import { SmartRead } from '../../components/plus';
 
 export default function Import() {
   store.useStore();
@@ -63,8 +64,8 @@ export default function Import() {
     receive();
     return onShare(receive);
   }, [read, readShots]);
-  const finish = () => {
-    const bad = readText(text, textLink, null, textLink === known?.url ? known : {});
+  const about = [text, textLink, null, textLink === known?.url ? known : {}];
+  const finish = (bad) => {
     setTextError(bad);
     if (!bad) { setText(''); setTextLink(''); setLink(''); setAsked(null); setReading(null); router.push('/edit/draft'); }
   };
@@ -89,7 +90,8 @@ export default function Import() {
         {reading ? <Hint accessibilityLiveRegion="polite">{t(`import.${reading}`)}</Hint> : null}
         <Field label={t('import.captionLabel')} multiline value={text} onChangeText={(v) => { setText(v); setTextError(null); }} placeholder={t('import.captionPlaceholder')} inputStyle={{ minHeight: 210 }} error={textError && t(`import.err.${textError}`)} />
         <Field label={t('import.captionLink')} value={textLink} onChangeText={setTextLink} {...url} />
-        <Button wide title={t('import.captionGo')} onPress={finish} style={{ marginTop: 14 }} />
+        <Button wide title={t('import.captionGo')} onPress={() => finish(readText(...about))} style={{ marginTop: 14 }} />
+        <SmartRead about={about} onRead={finish} />
       </View>
 
       <View style={{ marginTop: 32, borderTopWidth: 1, borderTopColor: C.line }}>

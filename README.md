@@ -45,11 +45,11 @@ Links, text and pictures can also be shared to Munchlore from other apps.
 
 ## Accounts, Plus and AI search
 
-Free for everyone: search by rules, meals, foods and filters. Plus adds AI search (`src/app/ai.js`). The server side is in `supabase/`; the app side is `src/cloud.js`. Until `src/config.js` is filled in, the app says that AI search isn't switched on.
+Free for everyone: search by rules, meals, foods and filters. Plus adds AI search (`src/app/ai.js`), the weekly meal plan (`plan.js`), smart import (a button under pasted text) and ingredient swaps (`swap/[id].js`). `plus.js` lists what Plus includes; locked features lead there. The server side is in `supabase/`; the app side is `src/cloud.js`. Until `src/config.js` is filled in, the app says that AI search isn't switched on.
 
 The live project is `afylduzebndoqgluyrpw` (Stockholm). Its tables were added through the Supabase connector, so before the first `supabase db push` there, mark the file as applied: `supabase migration repair --status applied 20261227150000`. To set up another project:
 
-1. Create a Supabase project, then run `supabase link`, `supabase db push`, `supabase config push` and `supabase functions deploy ai-search`.
+1. Create a Supabase project, then run `supabase link`, `supabase db push`, `supabase config push` and `supabase functions deploy ai-search ai-cook`.
 2. Store a Gemini API key, from a paid account, as the function secret `GEMINI_API_KEY`. Optional: `GEMINI_MODEL`, `AI_DAILY_LIMIT` (30).
 3. Put the project address and the **publishable** key in `src/config.js`.
 4. Sign in once in the app, then make yourself a member and an editor in the SQL editor:
@@ -59,6 +59,7 @@ insert into memberships (user_id, plan, editor) select id, 'plus', true from aut
 on conflict (user_id) do update set plan = 'plus', editor = true;
 ```
 
+- **AI tools:** `ai-cook` serves the plan, smart import and swaps, and shares the daily limit with AI search. The AI only chooses and rewrites. Portions, sums, nutrition, diets and the lactose check come from `src/lib/plan.js` and `src/lib/ai-recipe.js`.
 - **Library:** an editor's own recipes get an "Add to the shared library" button. Add only recipes whose creator agreed. Everyone can then filter them, and AI search includes them.
 - **Payments:** the payment provider's webhook should write `memberships` with the secret key. The app can only read it.
 - **Email:** Supabase's built-in email only reaches members of the Supabase team, 2 an hour. Set up custom SMTP before others sign in, and add `{{ .Token }}` to the templates for codes.
@@ -76,6 +77,7 @@ The user types prices per store (`src/lib/prices.js`). Totals always say how man
 | Store price feeds | `addPrice` records, joined on `priceKey` (the ingredient's `catalogueId`) |
 | Finnish interface | Add `src/i18n/fi.js` with the keys of `en.js`, and register it in `i18n/index.js`. Ingredient names already switch |
 | Sync between phones | Accounts exist. Replace `load` and `put` in `src/store.js` |
+| A new Plus feature | A line in `src/app/plus.js`, and `useAi` from `src/components/plus.js` |
 | Payments | A webhook that writes `memberships` |
 
 ## Ingredient record

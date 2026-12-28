@@ -12,3 +12,6 @@ enable_confirmations = true
 [functions.ai-search]
 # The function checks the user's sign-in itself, because it also has to answer the browser's CORS check.
 verify_jwt = false
+
+[functions.ai-cook]
+verify_jwt = false

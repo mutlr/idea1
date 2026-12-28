@@ -6,7 +6,7 @@ import { useSyncExternalStore } from 'react';
 import * as storage from './storage';
 import { makeRecipe } from './lib/recipe.js';
 
-const state = { saved: new Map(), shopping: [], prices: [], shared: [], draft: null, session: null, settings: { system: 'metric', youtubeKey: '', member: null, signingIn: '' } };
+const state = { saved: new Map(), shopping: [], prices: [], shared: [], draft: null, plan: null, session: null, settings: { system: 'metric', youtubeKey: '', member: null, signingIn: '' } };
 export let persistent = true;
 let version = 0, onError = () => {};
 const listeners = new Set();
@@ -27,6 +27,7 @@ export function load() {
     state.prices = read('prices') ?? [];
     state.shared = (read('shared') ?? []).map(makeRecipe);
     state.draft = read('draft');
+    state.plan = read('plan');
     Object.assign(state.settings, read('settings'));
   } catch (e) { console.warn('Storage unavailable', e); persistent = false; }
   // The key that protects the sign-in can be lost, for example when a phone is restored: then sign in again.
@@ -57,6 +58,10 @@ export function setShared(list) { state.shared = list; write('shared', list); }
 /** The recipe being edited, kept so leaving the app does not lose it. */
 export const draft = () => state.draft;
 export function setDraft(d) { state.draft = d; write('draft', d); }
+
+/** The weekly meal plan, as made by lib/plan.js. `synced`: it came from the user's backup, not from this phone. */
+export const plan = () => state.plan;
+export function setPlan(p, synced) { state.plan = p; write('plan', p); }
 
 export const session = () => state.session;
 /** The token is stored on its own, because encrypted storage prefers short values. */
