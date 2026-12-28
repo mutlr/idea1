@@ -99,6 +99,7 @@ export function syncNow(quiet = false) {
     let error = null;
     try { await run(quiet); while (again) { again = false; await run(); } } catch (e) { again = false; error = e.reason ?? 'failed'; if (!e.reason) console.warn(e); }
     report({ busy: false, error });
+    if (error === 'offline') syncSoon(60000); // changes made without a connection go out once it is back
   })().finally(() => { running = null; });
   return running;
 }
@@ -114,11 +115,16 @@ export const forget = () => store.setSync(null);
 
 /** Shared list: create, invite, join, leave, remove. Throws a CloudError whose reason has a text. */
 export async function family(action, args) {
-  const leaving = action === 'leave' && saved().household;
-  const info = await cloud.household(action, args);
-  if (leaving) update({ household: null, spaces: Object.fromEntries(Object.entries(saved().spaces).filter(([id]) => id !== leaving.id)) });
-  takeInfo(info);
-  syncNow();
+  // Not while a sync runs: its older answer about the household would undo this one.
+  while (running) await running;
+  const act = async () => {
+    const info = await cloud.household(action, args), leaving = action === 'leave' && saved().household;
+    if (leaving) update({ household: null, spaces: Object.fromEntries(Object.entries(saved().spaces).filter(([id]) => id !== leaving.id)) });
+    takeInfo(info);
+  };
+  const acting = act();
+  running = acting.catch(() => {}).finally(() => { running = null; });
+  try { await acting; } finally { await running; syncNow(); }
 }
 
 /** Follows the household's list while it is on screen. Returns a function that stops it. */

@@ -32,7 +32,7 @@ const browser = await chromium.launch();
 const problems = [];
 async function phone(who) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-  const p = { who, offline: false, calls: 0 };
+  const p = { who, offline: false, calls: 0, slow: 0 };
   await ctx.route((u) => u.port !== String(PORT), async (route) => {
     const req = route.request(), u = new URL(req.url());
     const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*, authorization, apikey, content-type, prefer, accept', 'access-control-allow-methods': '*' };
@@ -51,7 +51,7 @@ async function phone(who) {
         return json(await as(me, `select kind, id, data, seq::int from sync_rows where space = $1 and seq > $2 and seq <= $3 ${q.data ? 'and data is not null' : ''} order by seq limit ${Number(q.limit)}`, [q.space.slice(3), gt, lte]));
       }
       const name = u.pathname.match(/^\/rest\/v1\/rpc\/(\w+)$/)?.[1];
-      if (name) { p.calls++; const keys = Object.keys(body); const [row] = await as(me, `select ${name}(${keys.map((k, i) => `${k} => $${i + 1}`)}) as v`, keys.map((k) => body[k])); return name === 'delete_my_account' ? route.fulfill({ status: 204, headers }) : json(row.v); }
+      if (name) { p.calls++; const keys = Object.keys(body); const [row] = await as(me, `select ${name}(${keys.map((k, i) => `${k} => $${i + 1}`)}) as v`, keys.map((k) => body[k])); if (name === 'sync_start' && p.slow) await new Promise((f) => { setTimeout(f, p.slow); }); return name === 'delete_my_account' ? route.fulfill({ status: 204, headers }) : json(row.v); }
     } catch (e) { return json({ code: e.code, message: e.message }, 400); }
     return route.abort();
   });
@@ -100,7 +100,9 @@ await step('Family: free members can’t start a list, wrong codes are refused',
   await ben.btn('Join list').tap(); await ben.says('Type your name'); await ben.field('Your name').fill('Ben'); await ben.field('Invite code').fill('abc'); await ben.btn('Join list').tap(); await ben.says('8 letters'); await ben.field('Invite code').fill('AAAA-AAAA'); await ben.btn('Join list').tap(); await ben.says('wrong or too old');
 });
 await step('Family: start, invite, join; the lists become one', async () => {
-  await anna.go('/family'); await anna.field('Your name').fill('Anna'); await anna.btn('Share my list').tap(); await anna.id('code').waitFor(); await anna.shot('family-owner'); const code = await anna.id('code').innerText(); assert.match(code, /^[A-Z2-9]{4}-[A-Z2-9]{4}$/); await anna.page.waitForTimeout(1500);
+  await anna.go('/family'); await anna.field('Your name').fill('Anna'); await anna.page.waitForTimeout(1000);
+  // An answer from before the list existed arrives after it was made: it must not end the new list.
+  anna.slow = 1500; await anna.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await anna.page.waitForTimeout(300); await anna.btn('Share my list').tap(); await anna.id('code').waitFor(); await anna.page.waitForTimeout(1800); assert.equal(await anna.page.getByText('The shared list has ended').count(), 0); anna.slow = 0; await anna.shot('family-owner'); const code = await anna.id('code').innerText(); assert.match(code, /^[A-Z2-9]{4}-[A-Z2-9]{4}$/); await anna.page.waitForTimeout(1500);
   await ben.field('Invite code').fill(code.toLowerCase()); await ben.btn('Join list').tap(); await ben.says('Ben (you)'); await ben.says('Anna'); await ben.page.waitForTimeout(1500); await ben.go('/list'); await ben.says('Shared with Anna'); await ben.item('butter').waitFor(); assert.equal(await ben.id('item').count(), 5);
   await anna.go('/list'); await anna.item('banana').waitFor(); await anna.says('Shared with Ben'); assert.equal((await live('household')).length, 5);
 });
