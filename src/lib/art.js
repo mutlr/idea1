@@ -56,6 +56,13 @@ const PIECES = {
   prawn: { n: 5, s: 20, d: () => line('M-9 8A11 11 0 1 1 9 6', '#EF8A6A', 8.5) + line('M-9 8A11 11 0 1 1 9 6', '#F9BCA4', 3) + p('M8 4L17 5L12 13Z', '#D9603F') },
   strawberry: { n: 5, s: 20, d: () => p('M0 13Q-13 3-9-6Q0-11 9-6Q13 3 0 13Z', '#D8283A') + p('M-7-7Q0-13 7-7Q0-3-7-7Z', '#4F9A45') + [[-4, 0], [4, 0], [0, 5], [0, -2]].map(([x, y]) => o(x, y, 0.9, '#F9D98A')).join('') },
   beetroot: { n: 4, s: 17, d: () => o(0, 0, 11, '#7C1F4B') + o(0, 0, 7.6, '#A33468') + o(0, 0, 4, '#8C2656') },
+  mango: { n: 6, s: 19, d: () => `<rect x="-9" y="-8" width="18" height="16" rx="4.5" fill="#F0941F"/><rect x="-7.5" y="-7.5" width="15" height="11" rx="3.5" fill="#FBC04D"/>` },
+  edamame: { n: 7, s: 23, d: () => p('M-20 0Q-13-9-7-6Q0-9 7-6Q13-9 20 0Q13 9 7 6Q0 9-7 6Q-13 9-20 0Z', '#6FAF45') + [-10, 0, 10].map((x) => o(x, 0, 4.6, '#A9D67C')).join('') },
+  burger: { n: 1, big: 1, d: () => `<rect x="-35" y="9" width="70" height="15" rx="7.5" fill="#D9964A"/><rect x="-37" y="-1" width="74" height="12" rx="6" fill="#6B3A28"/>` + p('M-38-2Q-30-10-20-4Q-10-11 0-4Q10-11 20-4Q30-10 38-2Q30 4 20 0Q10 5 0 0Q-10 5-20 0Q-30 4-38-2Z', '#67B04F') + p('M-35-6Q-33-33 0-33Q33-33 35-6Z', '#E5A557') + [[-16, -19], [-3, -26], [11, -21], [2, -15], [21, -13]].map(([x, y]) => e(x, y, 2.6, 1.6, '#FCEBC4')).join('') },
+  pancake: { n: 1, big: 1, d: () => [16, 8, 0].map((y) => e(0, y + 3, 38, 24, '#B9732F') + e(0, y, 38, 24, '#EDBE74')).join('') + e(0, -1, 30, 18, '#D9984C') },
+  brownie: { n: 4, s: 21, d: () => `<rect x="-15" y="-13" width="30" height="28" rx="3" fill="#3B2118"/><rect x="-15" y="-14" width="30" height="22" rx="3" fill="#6A402B"/>` + line('M-9-6L-3-2M3-8L9-4M-2 3L5 1', '#8F6147', 2) },
+  ball: { n: 6, s: 25, d: () => o(0, 0, 12, '#5A3524') + e(-3, -4, 5, 3.4, '#83543B') + [[5, 3], [-5, 5], [2, -7], [7, -3], [-8, -1], [0, 6]].map(([x, y]) => e(x, y, 1.8, 0.9, '#F7EFE0')).join('') },
+  pizza: { n: 1, big: 1, d: () => o(0, 0, 45, '#D9984C') + o(0, 0, 39, '#CB4630') + o(0, 0, 36, '#F6D27A') },
   nut: { n: 5, s: 20, d: () => p('M-8 0Q-2-7 8 0Q-2 7-8 0Z', '#B4763C') + line('M-4 0H4', '#E0B07C', 1.3) },
 };
 function citrus(rind, flesh) {
@@ -66,6 +73,12 @@ const SAUCES = [ // what fills the bowl, first match wins
   [['quark', 'skyr', 'greek-yogurt'], '#FBFAF4'], [['cream', 'coconut-milk'], '#F7E9C9'], [['gochujang'], '#C4482E'],
 ];
 
+/** Dishes with a shape of their own, known by their title. The foods in `hide` are baked in, so they are not drawn. */
+const BAKED = ['egg', 'crumb', 'flatbread', 'bread', 'meatball', 'beef', 'rice', 'pasta', 'cube'];
+const DISHES = [
+  [/burger(?! bowl)/i, 'burger', BAKED], [/pancake|pannukak|lettu|crêpe|crepe/i, 'pancake', BAKED], [/pizza/i, 'pizza', ['flatbread', 'bread', 'cube']],
+  [/brownie|traybake bar|blondie/i, 'brownie', [...BAKED, 'blackbean', 'whitebean', 'nut']], [/\b(?:bites|energy balls?|protein balls?|truffles)\b/i, 'ball', [...BAKED, 'nut']],
+];
 const isBread = (a) => a === 'bread' || a === 'flatbread';
 
 /** A small round picture of one food, for browsing. */
@@ -96,7 +109,8 @@ function draw(recipe) {
   const rnd = seeded(recipe.title + recipe.id.slice(0, 14));
   const bg = COLOURS[recipe.colour] ?? COLOURS[names[Math.floor(seeded(recipe.title || 'x')() * names.length)]];
   const ids = recipe.ingredients.map((x) => x.catalogueId);
-  const arts = [...new Set(recipe.ingredients.map((x) => byId.get(x.catalogueId)?.art).filter(Boolean))];
+  const dish = DISHES.find(([title]) => title.test(recipe.title));
+  const arts = [...new Set([dish?.[1], ...recipe.ingredients.map((x) => byId.get(x.catalogueId)?.art)])].filter((a) => a && !dish?.[2].includes(a));
   const grain = arts.includes('rice') ? 'rice' : arts.includes('pasta') ? 'pasta' : null;
   const sweet = recipe.mealTypes.includes('dessert') || ids.includes('bilberries') || ids.includes('raspberries');
   // An egg mixed into meatballs should not appear as a boiled one.
@@ -119,12 +133,12 @@ function draw(recipe) {
     inside += `<circle cx="${100 + (rnd() * 8 - 4)}" cy="${100 + (rnd() * 8 - 4)}" r="${r}" fill="none" stroke="${k % 2 ? '#E2B667' : '#CE9A49'}" stroke-width="4.6" stroke-linecap="round" stroke-dasharray="${r * 3.6} ${r * 1.3}" transform="rotate(${a} 100 100)"/>`;
   }
   // Bread lies underneath, main pieces in the middle ring, small garnish last.
-  const order = ['bread', 'flatbread', 'leaf', 'potato', 'broccoli', 'whitebean', 'blackbean', 'corn', 'cucumber', 'chicken', 'beef', 'meatball', 'tofu', 'tuna', 'cube', 'salmon'];
+  const order = ['pizza', 'pancake', 'bread', 'flatbread', 'leaf', 'potato', 'broccoli', 'whitebean', 'blackbean', 'corn', 'cucumber', 'chicken', 'beef', 'meatball', 'tofu', 'tuna', 'cube', 'salmon', 'brownie', 'ball', 'burger'];
   const groups = solid.sort((a, b) => (order.indexOf(a) + 1 || 90) - (order.indexOf(b) + 1 || 90)).slice(0, 7);
   const start = rnd() * 6.28;
   groups.forEach((a, k) => {
     const { n, s = 0, big, d } = PIECES[a];
-    const flat = sweet || isBread(a) || a === 'herb' || groups.length === 1;
+    const flat = sweet || isBread(a) || a === 'herb' || a === 'pancake' || a === 'pizza' || groups.length === 1;
     const ang = start + (k / groups.length) * 6.28;
     const dist = flat ? (isBread(a) ? 0 : 6) : big ? 14 : 38;
     const cx = 100 + Math.cos(ang) * dist, cy = 100 + Math.sin(ang) * dist;

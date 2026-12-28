@@ -3,6 +3,8 @@
  * Websites, Supabase and the AI are stand-ins; the app's own search function runs for real.
  * Not covered here, because a browser can't: reading pictures, sharing from other apps, and encrypted storage.
  */
+import { SAMPLES } from '../src/data/samples.js';
+import { emptyFilters, searchRecipes } from '../src/lib/search.js';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -114,24 +116,25 @@ const step = async (name, fn) => {
   } catch (e) { failed++; console.log(`FAIL ${name}\n     ${String(e.message).split('\n').slice(0, 9).join('\n     ')}`); await shot(`fail-${failed}`).catch(() => {}); }
 };
 
+const ALL = SAMPLES.length, howMany = (f, q = '') => searchRecipes(SAMPLES, q, { ...emptyFilters(), ...f }).results.length;
 await step('Discover: cards, typed search, chips', async () => {
-  await go(); await count(12); const c = await id('card').first().innerText(); assert.match(c, /g protein/); assert.match(c, /kcal · \d+ min/); await shot('discover');
+  await go(); await count(ALL); const c = await id('card').first().innerText(); assert.match(c, /g protein/); assert.match(c, /kcal · \d+ min/); await shot('discover');
   const search = field('Search recipes');
-  await search.fill('high protein breakfast under 500 calories'); await count(2); await shot('search'); await btn('Remove Breakfast').tap(); assert.ok(parseInt(await id('count').innerText(), 10) > 2);
-  await search.fill('unicorn steak'); await says('No recipes match'); await btn('Clear search and filters').tap(); await count(12);
+  await search.fill('high protein breakfast under 500 calories'); await count(howMany({}, 'high protein breakfast under 500 calories')); await shot('search'); await btn('Remove Breakfast').tap(); assert.ok(parseInt(await id('count').innerText(), 10) > 2);
+  await search.fill('unicorn steak'); await says('No recipes match'); await btn('Clear search and filters').tap(); await count(ALL);
 });
 await step('Discover: tap meals and foods', async () => {
-  await btn('Breakfast').tap(); await count(3); await btn('Dessert').tap(); await count(4); await btn('All').tap(); await count(12);
-  await id('food-chicken').tap(); await count(2); await id('food-fish').tap(); await count(5); await shot('foods'); assert.equal(await id('food-fish').getAttribute('aria-pressed'), 'true');
-  await btn('Lunch').tap(); await count(3); await id('card').first().tap(); await h('Ingredients'); await btn('Back').tap(); await count(3); await btn('All').tap(); await id('food-chicken').tap(); await id('food-fish').tap(); await count(12);
-  for (const f of ['egg', 'dairy', 'tofu', 'beans', 'rice']) { await id(`food-${f}`).tap(); assert.ok(parseInt(await id('count').innerText(), 10) < 12); await id(`food-${f}`).tap(); await count(12); }
+  await btn('Breakfast').tap(); await count(howMany({ meals: ['breakfast'] })); await btn('Dessert').tap(); await count(howMany({ meals: ['breakfast', 'dessert'] })); await btn('All').tap(); await count(ALL);
+  await id('food-chicken').tap(); await count(howMany({ foods: ['chicken'] })); await id('food-fish').tap(); await count(howMany({ foods: ['chicken', 'fish'] })); await shot('foods'); assert.equal(await id('food-fish').getAttribute('aria-pressed'), 'true');
+  const both = howMany({ foods: ['chicken', 'fish'], meals: ['lunch'] }); await btn('Lunch').tap(); await count(both); await id('card').first().tap(); await h('Ingredients'); await btn('Back').tap(); await count(both); await btn('All').tap(); await id('food-chicken').tap(); await id('food-fish').tap(); await count(ALL);
+  for (const f of ['egg', 'dairy', 'tofu', 'beans', 'rice']) { await id(`food-${f}`).tap(); assert.ok(parseInt(await id('count').innerText(), 10) < ALL); await id(`food-${f}`).tap(); await count(ALL); }
 });
 await step('Discover: every filter, and sorting', async () => {
-  for (const [name, role, want] of [['30 g', 'radio', 10], ['50 g', 'radio', 3], ['400 kcal', 'radio', 4], ['10 min', 'radio', 3], ['Dessert', 'checkbox', 1], ['Finnish', 'checkbox', 4], ['Vegan', 'checkbox', 2]]) {
-    await page.getByRole('button', { name: /^Filters/ }).tap(); await page.getByRole(role, { name, exact: true }).tap(); assert.match(await id('show').innerText(), new RegExp(`Show ${want} `)); await id('show').tap(); await count(want);
-    await page.getByRole('button', { name: /^Filters/ }).tap(); await btn('Clear all').tap(); await id('show').tap(); await count(12);
+  for (const [name, role, f] of [['30 g', 'radio', { minProtein: 30 }], ['50 g', 'radio', { minProtein: 50 }], ['400 kcal', 'radio', { maxCalories: 400 }], ['10 min', 'radio', { maxTime: 10 }], ['Dessert', 'checkbox', { meals: ['dessert'] }], ['Finnish', 'checkbox', { cuisines: ['finnish'] }], ['Vegan', 'checkbox', { diets: ['vegan'] }]]) {
+    await page.getByRole('button', { name: /^Filters/ }).tap(); const want = howMany(f); await page.getByRole(role, { name, exact: true }).tap(); assert.match(await id('show').innerText(), new RegExp(`Show ${want} `)); await id('show').tap(); await count(want);
+    await page.getByRole('button', { name: /^Filters/ }).tap(); await btn('Clear all').tap(); await id('show').tap(); await count(ALL);
   }
-  await page.getByRole('button', { name: /^Filters/ }).tap(); await field('Includes ingredient').fill('kananmuna'); await btn('Add').tap(); await shot('filters'); await id('show').tap(); await btn('Remove With kananmuna').or(btn('Remove kananmuna')).first().tap(); await count(12);
+  await page.getByRole('button', { name: /^Filters/ }).tap(); await field('Includes ingredient').fill('kananmuna'); await btn('Add').tap(); await shot('filters'); await id('show').tap(); await btn('Remove With kananmuna').or(btn('Remove kananmuna')).first().tap(); await count(ALL);
   const read = async (re) => (await id('card').allInnerTexts()).slice(0, 4).map((x) => +x.match(re)[1]);
   await pick(/^Sort by/, 'Fewest calories'); let v = await read(/(\d+) kcal/); assert.deepEqual(v, [...v].sort((a, b) => a - b)); await pick(/^Sort by/, 'Quickest'); v = await read(/(\d+) min/); assert.deepEqual(v, [...v].sort((a, b) => a - b)); await pick(/^Sort by/, 'Most protein');
 });
@@ -190,7 +193,7 @@ await step('Plus: AI answers with reasons; limits and failures', async () => {
 });
 await step('Plus: only an editor adds to the shared library', async () => {
   await go('/mine'); await card('Crispy tofu bowl').first().tap(); await h('Crispy tofu bowl'); assert.equal(await btn('Add to the shared library').count(), 0); db.member.editor = true; await go('/account'); await page.waitForTimeout(300); await go('/mine'); await card('Crispy tofu bowl').first().tap(); await btn('Add to the shared library').tap(); await says('Everyone can now find');
-  await go(); await count(13); await id('food-tofu').tap(); await count(3); await card("Crispy tofu bowl").tap(); await h('Ingredients'); assert.equal(await btn('Edit').count(), 0); db.library.unshift({ id: 'late', data: { title: 'Late tofu ramen', ingredients: [{ name: 'tofu', catalogueId: 'tofu', amount: 200, unit: 'g' }] } }); await go('/ai'); await searchAi('tofu'); await card('Late tofu ramen').first().waitFor();
+  await go(); await count(ALL + 1); await id('food-tofu').tap(); await count(howMany({ foods: ['tofu'] }) + 1); await field('Search recipes').fill('crispy tofu bowl'); await card('Crispy tofu bowl').tap(); await h('Ingredients'); assert.equal(await btn('Edit').count(), 0); db.library.unshift({ id: 'late', data: { title: 'Late tofu ramen', ingredients: [{ name: 'tofu', catalogueId: 'tofu', amount: 200, unit: 'g' }] } }); await go('/ai'); await searchAi('tofu'); await card('Late tofu ramen').first().waitFor();
 });
 await step('Account: sign out, email link, delete', async () => {
   await go('/account'); await btn('Sign out').tap(); await field('Email').waitFor(); const link = `/account#access_token=${db.token}&refresh_token=r&expires_in=3600`; await go(link); await says('asked for on another phone'); assert.equal(await id('plan').count(), 0);

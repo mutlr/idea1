@@ -59,7 +59,10 @@ export function buildPlan(picks, recipes, { start, days, meals, goal, people, di
   for (const day of chosen) for (const meal of meals) {
     if (day[meal]) continue;
     const options = choices(recipes, meal, { used, diets }), today = Object.values(day);
-    const r = options.find((o) => !today.includes(o.id)) ?? options[0];
+    const fresh = options.filter((o) => !today.includes(o.id)), uses = (o) => used.filter((id) => id === o.id).length;
+    // Among the ones used least, take the first with enough protein for its calories.
+    const equal = fresh.filter((o) => uses(o) === uses(fresh[0]) && o.mealTypes.includes(meal) === fresh[0].mealTypes.includes(meal));
+    const r = (goal.kcal && goal.protein && equal.find((o) => o.nutrition.protein / o.nutrition.calories >= goal.protein / goal.kcal)) || fresh[0] || options[0];
     if (r) { day[meal] = r.id; used.push(r.id); }
   }
   return {

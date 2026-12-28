@@ -1,4 +1,4 @@
-/** 45 original sample recipes by fictional creators. Nutrition and diets come from the ingredient catalogue. */
+/** 46 original sample recipes by fictional creators. Nutrition and diets come from the ingredient catalogue. */
 import { ingredient, estimateNutrition, suggestDiets, makeRecipe } from '../lib/recipe.js';
 
 const i = (catalogueId, amount, unit, note = '') => ingredient({ catalogueId, amount, unit, note });

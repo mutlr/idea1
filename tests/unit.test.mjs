@@ -24,20 +24,21 @@ test('catalogue is consistent', () => {
   for (const f of FOODS) { assert.ok(en[`food.${f.id}`]); for (const id of f.ids) assert.ok(CATALOGUE.some((c) => c.id === id), id); }
   for (const c of CATEGORIES) assert.ok(en[`cat.${c}`]);
 });
-test('45 samples, 3+ creators, every ingredient complete and counted', () => {
-  assert.equal(SAMPLES.length, 45);
+test('46 samples, 3+ creators, every ingredient complete and counted', () => {
+  assert.equal(SAMPLES.length, 46);
   assert.ok(new Set(SAMPLES.map((s) => s.creator.name)).size >= 3);
   for (const s of SAMPLES) { assert.equal(s.nutrition.counted, s.nutrition.total, s.title); for (const i of s.ingredients) assert.ok(i.catalogueId && i.name && i.nameFi && i.unit && i.category && i.amount > 0); }
 });
 test('every filter value splits the samples', () => {
-  for (const v of [20, 30, 40, 50]) { const n = find('', { minProtein: v }).length; assert.ok(n > 0 && n < 12, `protein ${v}: ${n}`); }
-  assert.deepEqual([20, 30, 40, 50].map((v) => find('', { minProtein: v }).length), [11, 10, 7, 3]);
-  for (const v of [300, 400, 500, 600]) { const n = find('', { maxCalories: v }).length; assert.ok(n > 0 && n < 12, `kcal ${v}: ${n}`); }
-  for (const v of [10, 20, 30, 45]) { const n = find('', { maxTime: v }).length; assert.ok(n > 0 && n < 12, `time ${v}: ${n}`); }
+  for (const v of [20, 30, 40, 50]) { const n = find('', { minProtein: v }).length; assert.ok(n > 0 && n < SAMPLES.length, `protein ${v}: ${n}`); }
+  for (const v of [20, 30, 40, 50]) assert.equal(find('', { minProtein: v }).length, SAMPLES.filter((r) => r.nutrition.protein >= v).length);
+  for (const v of [300, 400, 500, 600]) { const n = find('', { maxCalories: v }).length; assert.ok(n > 0 && n < SAMPLES.length, `kcal ${v}: ${n}`); }
+  for (const v of [10, 20, 30, 45]) { const n = find('', { maxTime: v }).length; assert.ok(n > 0 && n < SAMPLES.length, `time ${v}: ${n}`); }
   for (const m of ['breakfast', 'lunch', 'dinner', 'snack', 'dessert']) assert.ok(find('', { meals: [m] }).length);
-  for (const d of ['vegetarian', 'vegan', 'pescatarian', 'gluten-free', 'lactose-free', 'dairy-free']) { const n = find('', { diets: [d] }).length; assert.ok(n > 0 && n < 12, d); }
-  assert.equal(find('', { ingredients: ['tofu'] }).length, 1);
-  assert.equal(find('', { ingredients: ['kananmuna'] }).length, 3);
+  for (const d of ['vegetarian', 'vegan', 'pescatarian', 'gluten-free', 'lactose-free', 'dairy-free']) { const n = find('', { diets: [d] }).length; assert.ok(n > 0 && n < SAMPLES.length, d); }
+  const using = (id) => SAMPLES.filter((r) => r.ingredients.some((i) => i.catalogueId === id)).length;
+  assert.equal(find('', { ingredients: ['tofu'] }).length, using('tofu'));
+  assert.equal(find('', { ingredients: ['kananmuna'] }).length, using('egg'));
 });
 test('sorting', () => {
   const asc = (a) => a.every((v, i) => !i || a[i - 1] <= v);
@@ -47,7 +48,7 @@ test('sorting', () => {
 });
 test('plain-English search', () => {
   const bf = find('high protein breakfast under 500 calories');
-  assert.deepEqual(titles(bf).sort(), ['Bilberry quark bowl with rye crunch', 'Loaded rye toast with egg and smoked salmon']);
+  assert.deepEqual(titles(bf).sort(), ['Bilberry quark bowl with rye crunch', 'Fifteen-minute mushroom omelette', 'Loaded rye toast with egg and smoked salmon']);
   const keys = (q) => Object.fromEntries(parseQuery(q).constraints.map((c) => [c.key, c.value]));
   assert.deepEqual(keys('vegan dinner with at least 30g protein in under 40 minutes'), { diet: 'vegan', meal: 'dinner', minProtein: 30, maxTime: 40 });
   assert.deepEqual(keys('between 300 and 500 kcal'), { minCalories: 300, maxCalories: 500 });
@@ -57,7 +58,7 @@ test('plain-English search', () => {
   assert.deepEqual(keys('lunch without fish'), { meal: 'lunch', exclude: 'fish' });
   assert.deepEqual(keys('over 40 g protein under 400 calories'), { minProtein: 40, maxCalories: 400 });
   assert.equal(find('Show me recipes under 500 calories').length, find('', { maxCalories: 500 }).length);
-  assert.deepEqual(titles(find('quick and easy vegetarian dinners')), ['Pantry soy mince bolognese']);
+  const quick = find('quick and easy vegetarian dinners'); assert.ok(quick.some((r) => r.id === 'sample-soy-bolognese') && quick.every((r) => r.timeMinutes <= 30 && r.mealTypes.includes('dinner') && r.diets.includes('vegetarian')));
   assert.ok(find('fish').length >= 3 && !titles(find('lunch without fish')).some((x) => /tuna|salmon/.test(x)));
   assert.ok(find('vegetarian dinners').length >= 2);
   assert.deepEqual(titles(find('something with salmon')), titles(find('lohi')).concat(titles(find('salmon')).filter((x) => !titles(find('lohi')).includes(x))));
@@ -92,7 +93,9 @@ test('ingredient lines', () => {
   assert.deepEqual(q('3 large tomatoes'), [3, 'pcs', 'large tomatoes', '', 'tomato']);
   const id = (s) => line(s).catalogueId;
   assert.deepEqual(['2 tbsp peanut butter', '200 g cream cheese', '1 l chicken stock', '1 tbsp rice vinegar', '2 tsp garlic powder', '1 cup buttermilk'].map(id), ['peanut-butter', 'cream-cheese', 'chicken-stock', 'vinegar', 'garlic-powder', 'buttermilk']);
-  for (const s of ['1 dl gluten free oats', '1 tbsp almond butter', '2 dl vegaaninen juusto', '100 g goat cheese']) assert.equal(id(s), null, s);
+  for (const s of ['1 dl gluten free oats', '1 tbsp almond butter', '2 dl vegaaninen juusto', '2 tea towels']) assert.equal(id(s), null, s);
+  for (const [s, want] of [['100 g goat cheese', 'goat-cheese'], ['2 bananas', 'banana'], ['ananas', 'pineapple']]) assert.equal(id(s), want, s);
+  for (const [s, amount, unit, want] of [['milk 1 l', 1, 'l', 'milk'], ['Chicken breast - 200g', 200, 'g', 'chicken-breast'], ['eggs 6', 6, 'pcs', 'egg'], ['flour 00', null, 'pcs', 'flour']]) { const i = parseIngredientLine(s); assert.deepEqual([i.amount, i.unit, i.catalogueId], [amount, unit, want], s); }
   assert.deepEqual(['400 g perunaa', '2 sipulia', '3 valkosipulinkynttä', '2 dl riisiä', '500 g jauhelihaa', '1 prk tomaattimurskaa', '2 rkl öljyä', '1 tl suolaa', '4 porkkanaa', '400 g lohta', '200 g kanan rintafileetä'].map(id).slice(0, 10), ['potato', 'onion', 'garlic', 'basmati-rice', 'mixed-mince', 'crushed-tomatoes', 'rapeseed-oil', 'salt', 'carrot', 'salmon']);
   assert.deepEqual(q('28 oz. can crushed tomatoes'), [28, 'oz', 'crushed tomatoes', '', 'crushed-tomatoes']);
   assert.equal(q('3 valkosipulinkynttä')[1], 'clove');
