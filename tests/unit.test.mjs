@@ -6,12 +6,13 @@ import { CATALOGUE, CATEGORIES, matchIngredient } from '../src/data/ingredients.
 import { searchRecipes, emptyFilters, parseQuery } from '../src/lib/search.js';
 import { display, convertTemperatures } from '../src/lib/units.js';
 import { parseIngredientLine as line, parseIngredientLine, parseRecipeText, parseNumber } from '../src/lib/parse.js';
-import { addItem, addRecipe, toggle, editItem } from '../src/lib/shopping.js';
+import { addItem, addRecipe, toggle, editItem, putBack } from '../src/lib/shopping.js';
 import { suggestDiets, ingredient, estimateNutrition } from '../src/lib/recipe.js';
 import { checkLink, importFromLink, importFromCaption, youtubeId } from '../src/importer.js';
-import { addPrice, cheapest, cost, isOld, recipeCost, storeTotals } from '../src/lib/prices.js';
+import { addPrice, cheapest, cost, isOld, compareStores, recipeCost } from '../src/lib/prices.js';
 import { joinWrapped } from '../src/lib/text-lines.js';
 import { fromPage, minutes } from '../src/lib/web-recipe.js';
+import { canonical, changes, fingerprint, merge, onePricePerStore, readItem } from '../src/lib/sync.js';
 import en from '../src/i18n/en.js';
 
 const find = (q, f = {}, sort) => searchRecipes(SAMPLES, q, { ...emptyFilters(), ...f }, sort).results;
@@ -186,7 +187,6 @@ test('prices', () => {
   p = addPrice(p, onion, { chain: 'lidl', store: '', price: 1.5, amount: 1, unit: 'kg' }); // pieces against weight
   assert.equal(cost(onion, p.at(-1)).buy, 1.5); assert.ok(Math.abs(cost(onion, p.at(-1)).used - 0.33) < 0.001);
   assert.equal(cost(item('2 cans dragon beans'), { price: 1, amount: 400, unit: 'g' }), null);
-  const totals = storeTotals(p, [potato, onion, item('1 l milk')]); assert.deepEqual([totals[0].chain, totals[0].count, totals[0].of], ['lidl', 2, 3]); assert.ok(Math.abs(totals[0].total - 5.48) < 1e-9);
   assert.ok(isOld({ date: '2026-01-01' })); assert.ok(!isOld({ date: new Date().toISOString() }));
   const c = recipeCost(p, { servings: 2, ingredients: [potato, onion, item('salt')] }); assert.deepEqual([c.count, c.of], [2, 2]); assert.ok(Math.abs(c.perServing - (1.3 * 1.99 + 0.33) / 2) < 0.01);
 });
@@ -270,4 +270,51 @@ test('pages that mark the recipe in their text keep the page footer out of the s
     <p itemprop="ingredients">For the base:</p><p itemprop="ingredients">200 g <a href="/x">oats</a></p><p itemprop="ingredients">2 eggs</p>
     <div itemprop="recipeInstructions"><ol><li>Mix.</li><li>Bake.</li></ol></div></div><p>Related posts</p></main>`);
   assert.deepEqual([r.title, r.servings, r.timeMinutes, r.ingredients.length, r.steps], ['Oat bars', 8, 25, 2, ['Mix.', 'Bake.']]);
+});
+
+test('cheapest store: compares only what every store has a price for', () => {
+  const item = (x) => ({ ...line(x), id: x }), [milk, eggs, rice, tofu] = ['1 l milk', '10 pcs eggs', '1 kg rice', '200 g tofu'].map(item), all = [milk, eggs, rice, tofu];
+  const at = (chain) => (p, [i, price, amount, unit]) => addPrice(p, i, { chain, store: '', price, amount, unit });
+  let p = [[milk, 1, 1, 'l'], [eggs, 3, 10, 'pcs'], [rice, 2, 1, 'kg']].reduce(at('k'), []);
+  assert.equal(compareStores(p, all).ranked.length, 0); assert.equal(compareStores(p, all).few.length, 1); assert.equal(compareStores([], all).few.length, 0); assert.equal(compareStores(p, []).ranked.length, 0);
+  p = [[milk, 1.2, 1, 'l'], [eggs, 2, 10, 'pcs']].reduce(at('lidl'), p);
+  let c = compareStores(p, all); // Lidl's sum is lower only for the two items that both have
+  assert.deepEqual([c.ranked.map((x) => x.chain), c.common, c.of], [['lidl', 'k'], 2, 4]); assert.ok(Math.abs(c.ranked[0].total - 3.2) < 1e-9); assert.ok(Math.abs(c.saving - 0.8) < 1e-9); assert.ok(Math.abs(c.split.saves - 0.2) < 1e-9); assert.deepEqual(c.ranked[0].missing.map((i) => i.id), ['1 kg rice', '200 g tofu']);
+  p = [[tofu, 0.1, 200, 'g']].reduce(at('s'), p); // one very cheap item doesn't win, and doesn't spoil the comparison
+  c = compareStores(p, all); assert.deepEqual([c.ranked.map((x) => x.chain), c.few.map((x) => x.chain)], [['lidl', 'k'], ['s']]);
+});
+test('undo on a shared list keeps what others did meanwhile', () => {
+  const i = (id, checked = false) => ({ id, checked }), before = [i('a'), i('b'), i('c')];
+  assert.deepEqual(putBack([i('c', true), i('new')], before, new Set(['b'])), [i('b'), i('c', true), i('new')]); // a was removed by someone else
+});
+test('sync: two phones end up the same, whatever happened on each', () => {
+  // A small server, and phones that sync with it the way src/sync.js does.
+  const server = new Map(), wire = (x) => JSON.parse(JSON.stringify(x)); let seq = 0;
+  const phone = () => ({ has: new Map(), base: {}, cursor: 0 });
+  const sync = (p) => {
+    const rows = [...server].filter(([, r]) => r.seq > p.cursor && (p.cursor || r.data)).map(([key, r]) => ({ kind: key.split('/')[0], id: key.split('/')[1], data: wire(r.data) }));
+    const m = merge(p.has, p.base, rows); p.has = m.next; p.base = m.base;
+    for (const c of changes(p.has, p.base)) { server.set(`${c.kind}/${c.id}`, { data: c.data, seq: ++seq }); if (c.data) p.base[`${c.kind}/${c.id}`] = fingerprint(c.data); else delete p.base[`${c.kind}/${c.id}`]; }
+    p.cursor = seq;
+  };
+  const same = (...ps) => ps.every((p) => canonical([...p.has].sort()) === canonical([...ps[0].has].sort()));
+  const a = phone(), b = phone();
+  a.has.set('recipe/1', { id: '1', title: 'Soup' }); a.has.set('item/m', { id: 'm', name: 'milk', checked: false }); sync(a); sync(b); assert.ok(same(a, b)); assert.equal(b.has.size, 2);
+  const quiet = seq; sync(a); sync(b); assert.equal(seq, quiet, 'nothing is sent when nothing changed');
+  a.has.delete('recipe/1'); sync(a); sync(b); assert.equal(b.has.has('recipe/1'), false);
+  a.has.set('item/m', { id: 'm', name: 'milk', checked: true }); b.has.set('item/m', { checked: false, id: 'm', name: 'oat milk' }); sync(a); sync(b); sync(a); assert.ok(same(a, b)); assert.deepEqual(a.has.get('item/m'), { id: 'm', name: 'oat milk', checked: true });
+  a.has.set('recipe/2', { id: '2', title: 'Pie' }); sync(a); sync(b); a.has.set('recipe/2', { id: '2', title: 'Apple pie' }); b.has.set('recipe/2', { id: '2', title: 'Fish pie' }); sync(a); sync(b); sync(a);
+  assert.ok(same(a, b)); assert.deepEqual([...a.has.values()].map((x) => x.title).filter(Boolean).sort(), ['Apple pie', 'Fish pie']);
+  a.has.delete('recipe/2'); b.has.set('recipe/2', { id: '2', title: 'Better pie' }); sync(a); sync(b); sync(a); assert.ok(same(a, b)); assert.equal(a.has.get('recipe/2').title, 'Better pie', 'an edit beats a deletion');
+  const c = phone(); sync(c); assert.ok(same(a, c), 'a new phone gets everything');
+  // Many random edits on three phones that are online at different times.
+  let n = 7; const rnd = (k) => { n = (n * 1103515245 + 12345) % 2147483648; return Math.floor((n / 2147483648) * k); };
+  for (let i = 0; i < 600; i++) { const p = [a, b, c][rnd(3)], key = `item/${rnd(12)}`; if (rnd(4) === 0) p.has.delete(key); else p.has.set(key, { id: key.slice(5), amount: rnd(9), checked: rnd(3) === 0 }); if (rnd(3) === 0) sync(p); }
+  for (const p of [a, b, c, a, b, c]) sync(p); assert.ok(same(a, b, c));
+});
+test('sync: data from the server is made safe first', () => {
+  assert.equal(readItem('1', {}), null); assert.equal(readItem('1', null), null); assert.equal(readItem('1', { name: 5 }), null);
+  assert.deepEqual(readItem('1', { name: 'milk', unit: 'toString', category: 'x', amount: 'NaN', recipes: [1, 'Soup'], checked: 'yes', extra: 1 }), { id: '1', catalogueId: null, name: 'milk', nameFi: '', amount: null, unit: 'pcs', category: 'other', checked: false, recipes: ['Soup'] });
+  assert.equal(canonical({ b: 1, a: { d: 1, c: 'x\u0000y\ud83d' } }), '{"a":{"c":"xy","d":1},"b":1}'); assert.equal(canonical('\ud83d\ude00'), '"\ud83d\ude00"');
+  const price = { key: 'milk', chain: 'k', store: '' }; assert.deepEqual(onePricePerStore([{ ...price, id: '1', date: '2026-01-02' }, { ...price, id: '2', date: '2026-01-01' }]).map((p) => p.id), ['1']);
 });

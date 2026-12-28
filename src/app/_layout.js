@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ShareIntentProvider, useShareIntentContext } from 'expo-share-intent';
 import * as store from '../store.js';
 import * as cloud from '../cloud.js';
+import * as sync from '../sync.js';
 import { t } from '../i18n/index.js';
 import { receiveShare } from '../share.js';
 import { C } from '../components/ui';
@@ -48,6 +49,7 @@ export default function Layout() {
       if (cloud.session()) cloud.refreshMember().catch(() => {});
     }
   }, [ready]);
+  useEffect(() => { sync.onHouseholdEnded(() => toast(t('family.ended'))); return sync.start(); }, []);
   if (!ready) return null;
   return (
     <ShareIntentProvider options={{ disabled: Platform.OS === 'web' }}>

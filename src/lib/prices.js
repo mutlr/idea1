@@ -46,20 +46,6 @@ export function cheapest(prices, item) {
   return pricesFor(prices, item).map((p) => ({ p, ...cost(item, p) })).filter((x) => x.buy != null).sort((a, b) => a.buy - b.buy)[0] ?? null;
 }
 
-/** Total per store, always with how many items it covers, so a partial sum is never taken for the whole. */
-export function storeTotals(prices, items) {
-  const stores = new Map();
-  for (const item of items) for (const p of pricesFor(prices, item)) {
-    const c = cost(item, p);
-    if (!c) continue;
-    const key = `${p.chain}|${p.store}`;
-    const s = stores.get(key) ?? { chain: p.chain, store: p.store, total: 0, count: 0, old: false };
-    s.total += c.buy; s.count++; s.old ||= isOld(p);
-    stores.set(key, s);
-  }
-  return [...stores.values()].map((s) => ({ ...s, of: items.length })).sort((a, b) => b.count - a.count || a.total - b.total);
-}
-
 /** What one serving costs, counting only the share of each pack that is used. */
 export function recipeCost(prices, recipe) {
   let total = 0, count = 0, old = false;

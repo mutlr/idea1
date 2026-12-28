@@ -133,7 +133,7 @@ await step('Shopping list: add, combine, tick, edit, undo, prices', async () => 
   const n = await id('item').count(); await field('Add an item').fill('500 g perunaa'); await btn('Add').tap(); await says('Combined with'); assert.equal(await id('item').count(), n); assert.match(await id('item').filter({ hasText: 'potato' }).innerText(), /1\.5 kg/);
   await field('Add an item').fill('2 dl milk'); await field('Add an item').press('Enter'); assert.equal(await id('item').count(), n + 1); await page.getByRole('checkbox', { name: /milk/ }).tap(); await says('In the basket'); await btn('Remove ticked').tap(); assert.equal(await id('item').count(), n); await btn('Undo').tap(); assert.equal(await id('item').count(), n + 1);
   await btn('Prices for salmon').or(page.getByRole('button', { name: /^Prices for salmon/ })).first().tap(); await btn('Save price').tap(); await says('Type the price'); await field('Price (€)').fill('9,95'); await field('Pack size').fill('400'); await shot('prices'); await btn('Save price').tap(); await says('Price saved');
-  assert.match(await id('item').filter({ hasText: /salmon/i }).innerText(), /19\.90/); assert.match(await id('totals').innerText(), /K-Ruoka[\s\S]*19\.90/); await shot('list');
+  assert.match(await id('item').filter({ hasText: /salmon/i }).innerText(), /19\.90/); assert.match(await id('cheapest').innerText(), /Cheapest store[\s\S]*Plus/); await shot('list');
   await page.getByRole('button', { name: /^Edit potato/ }).tap(); await field('Amount').fill('abc'); await btn('Save').tap(); await says('Use a number'); await field('Amount').fill('2'); await pick(/^Unit/, 'kg'); await btn('Save').last().tap(); await says('2 kg');
   await page.getByRole('button', { name: /^Edit potato/ }).tap(); await btn('Delete').tap(); await says('deleted'); await go('/recipe/sample-dill-salmon'); await says('per serving'); await go('/list'); assert.equal(await id('item').count(), n);
 });
@@ -188,7 +188,7 @@ await step('Mistakes: double taps, unknown links, undo on the list', async () =>
   await go('/nowhere'); await h('What are you cooking?');
 });
 await step('Controls are big enough and fit on small phones', async () => {
-  for (const w of [320, 360]) { await page.setViewportSize({ width: w, height: 700 }); for (const p of ['/', '/import', '/mine', '/add', '/ai', '/account', '/list', '/recipe/sample-dill-salmon']) {
+  for (const w of [320, 360]) { await page.setViewportSize({ width: w, height: 700 }); for (const p of ['/', '/import', '/mine', '/add', '/ai', '/account', '/list', '/family', '/stores', '/recipe/sample-dill-salmon']) {
     await go(p); await page.waitForTimeout(150); const bad = await page.evaluate(() => [...document.querySelectorAll('[role=button],[role=link],[role=checkbox],a,input,textarea')].filter((e) => e.offsetParent).map((e) => [e.getBoundingClientRect(), e.outerHTML.slice(0, 90)]).filter(([r]) => r.width && (r.height < 40 || r.width < 40)).map((x) => x[1])); assert.deepEqual(bad, [], p);
     const wide = await page.evaluate(() => [...document.querySelectorAll('[dir=auto]')].filter((e) => e.offsetParent && e.getBoundingClientRect().right > innerWidth + 1 && !e.closest('[aria-label="Meal"],[aria-label="Choose foods"]')).map((e) => e.textContent.slice(0, 50))); assert.deepEqual(wide, [], p); if (w === 320) await shot(`small${p.replace(/\W/g, '-')}`); } }
 });

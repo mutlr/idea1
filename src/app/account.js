@@ -4,6 +4,8 @@ import * as Linking from 'expo-linking';
 import { useRouter } from 'expo-router';
 import * as cloud from '../cloud.js';
 import * as store from '../store.js';
+import * as sync from '../sync.js';
+import { BackupCard } from '../components/backup-card';
 import { t } from '../i18n/index.js';
 import { date } from '../format.js';
 import { Button, C, ErrorText, Field, H1, H2, Hint, Notice, T } from '../components/ui';
@@ -48,17 +50,18 @@ function Ask({ lead, label, go, bad, other, valid, run, input, children }) {
 function SignedIn({ email }) {
   const router = useRouter();
   const [deleting, setDeleting] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(null);
-  useEffect(() => { cloud.refreshMember().catch(() => {}); }, []);
+  useEffect(() => { cloud.refreshMember().catch(() => {}); sync.syncNow(); }, []);
   const m = cloud.member(), plus = cloud.isPlus(m);
   const until = plus && m.ends_at && date(m.ends_at, { day: 'numeric', month: 'long', year: 'numeric' });
   const remove = async () => {
     setBusy(true); setError(null);
-    try { await cloud.deleteAccount(); toast(t('account.deleted')); } catch (e) { setError(text(e, 'failed')); setBusy(false); }
+    try { await cloud.deleteAccount(); sync.forget(); toast(t('account.deleted')); } catch (e) { setError(text(e, 'failed')); setBusy(false); }
   };
   return <>
     <T color={C.soft} style={{ marginTop: 8 }}>{t('account.as', { email })}</T>
     <View testID="plan" style={{ marginTop: 18, marginBottom: 6, padding: 16, borderRadius: 14, backgroundColor: C.white }}><H2>{t(plus ? 'account.plus' : 'account.free')}</H2><T style={{ marginTop: 3 }}>{until ? t('account.until', { date: until }) : t(plus ? 'account.plusHint' : 'account.freeHint')}</T>{plus ? <Button kind="primary" title={t('ai.open')} onPress={() => router.push('/ai')} style={{ marginTop: 14, alignSelf: 'flex-start' }} /> : null}</View>
-    <Hint>{t('account.local')}</Hint>
+    <BackupCard email={email} plus={plus} />
+    <Hint>{t(plus ? 'account.localPlus' : 'account.local')}</Hint>
     <Button wide title={t('account.signOut')} onPress={async () => { await cloud.signOut(); toast(t('account.signedOut')); }} style={{ marginTop: 22 }} />
     <Button wide kind="danger" title={t('account.delete')} onPress={() => setDeleting(true)} style={{ marginTop: 10 }} />
     {deleting ? <Sheet title={t('account.delete')} onClose={() => setDeleting(false)} footer={<><Button kind="quiet" title={t('common.cancel')} onPress={() => setDeleting(false)} /><Button kind="danger" testID="delete-yes" title={t('account.deleteYes')} busy={busy} onPress={remove} style={{ flex: 1 }} /></>}><T>{t('account.deleteHint')}</T><ErrorText>{error}</ErrorText></Sheet> : null}

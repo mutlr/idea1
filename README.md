@@ -1,6 +1,6 @@
 # Munchlore
 
-A recipe app for Android and iPhone, made with React Native and Expo (SDK 58). Everything except accounts, Plus and the shared library works without a server. Data stays on the phone.
+A recipe app for Android and iPhone, made with React Native and Expo (SDK 58). Everything except accounts, Plus and the shared library works without a server. Data is kept on the phone; with Plus it is also backed up to the account.
 
 ## Commands
 
@@ -9,7 +9,7 @@ Run `npm install` first.
 - `npm run apk`: builds an installable Android app into `munchlore.apk`. Needs the Android SDK (`ANDROID_HOME`) and JDK 17
 - `npm run android`, `npm run ios`: build and open on a connected phone or simulator. iOS needs a Mac
 - `npm test`: logic tests
-- `npm run test:screens`: every feature on a phone-sized screen, in a browser build. First run `npx playwright install chromium`
+- `npm run test:screens`: every feature on a phone-sized screen, in a browser build, then backup and sharing on two phones with the real database rules. First run `npx playwright install chromium`
 - `npm run test:sql`: who may do what in the database
 
 `android/` and `ios/` are generated from `app.json`. Change `app.json`, not them.
@@ -65,9 +65,19 @@ on conflict (user_id) do update set plan = 'plus', editor = true;
 - **Size:** the function reads the newest 300 library recipes per search. Past that, narrow them down in SQL first.
 - **YouTube:** its API rules forbid using API data to create new data, and charging for watching its embedded player. Don't fill the library or feed the AI from the YouTube API.
 
+## Backup, sync and the shared list
+
+The phone always has everything. `src/sync.js` sends what changed and fetches the rest; `src/lib/sync.js` decides what happens when both sides changed. The tables and rules are in `supabase/migrations/20261228220000_sync.sql`.
+
+- **Spaces:** one personal space per Plus member, and one household space with only the shopping list. All writes go through `sync_push`, which refuses a phone that hasn't seen the newest changes.
+- **When:** at opening, 1.5 seconds after a change, and every 5 seconds while a shared list is on screen.
+- **Both changed the same thing:** recipes are kept in both versions, a ticked item stays ticked, the newest price wins, and an edit beats a deletion.
+- **Plus:** only the person who starts a shared list needs it. Up to 6 people. If Plus ends, a backup can still be read but not written, and sharing pauses.
+- **Not synced:** the YouTube key, units and an unfinished recipe.
+
 ## Prices
 
-The user types prices per store (`src/lib/prices.js`). Totals always say how many items they cover. A store feed can add the same records with `source: 'feed'`. Do not scrape the stores: their terms or database rights stand in the way.
+The user types prices per store (`src/lib/prices.js`). Cheapest store (`compareStores`, a Plus feature) compares stores only on items priced in all of them. A store feed can add the same records with `source: 'feed'`. Do not scrape the stores: their terms or database rights stand in the way.
 
 ## Where later features plug in
 
@@ -75,7 +85,7 @@ The user types prices per store (`src/lib/prices.js`). Totals always say how man
 | --- | --- |
 | Store price feeds | `addPrice` records, joined on `priceKey` (the ingredient's `catalogueId`) |
 | Finnish interface | Add `src/i18n/fi.js` with the keys of `en.js`, and register it in `i18n/index.js`. Ingredient names already switch |
-| Sync between phones | Accounts exist. Replace `load` and `put` in `src/store.js` |
+| Syncing another kind of data | One line in `KINDS` in `src/sync.js`. The table takes any kind |
 | Payments | A webhook that writes `memberships` |
 
 ## Ingredient record

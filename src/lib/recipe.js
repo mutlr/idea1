@@ -75,5 +75,5 @@ export function makeRecipe(r = {}) {
   };
 }
 
-export const isUnit = (u) => u in UNITS;
+export const isUnit = (u) => Object.prototype.hasOwnProperty.call(UNITS, u);
 export const safeUrl = (u) => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } };

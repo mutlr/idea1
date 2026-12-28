@@ -77,7 +77,7 @@ begin
   insert into public.sync_rows as t (space, kind, id, data, seq)
     select s.id, r ->> 'kind', r ->> 'id', nullif(r -> 'data', 'null'::jsonb), s.seq + o from jsonb_array_elements(p_rows) with ordinality as x (r, o)
     on conflict (space, kind, id) do update set data = excluded.data, seq = excluded.seq;
-  if (select count(*) from public.sync_rows where space = s.id and data is not null) > case s.kind when 'household' then 1000 else 10000 end then raise exception 'full'; end if;
+  if (select count(*) from public.sync_rows where space = s.id and data is not null) > (case s.kind when 'household' then 1000 else 10000 end) then raise exception 'full'; end if;
   update public.spaces set seq = s.seq + n where id = s.id;
   return jsonb_build_object('seq', s.seq + n);
 end $$;

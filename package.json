@@ -33,7 +33,7 @@
     "ios": "expo run:ios",
     "test": "node --test tests/unit.test.mjs",
     "test:sql": "node --test tests/sql.test.mjs",
-    "test:screens": "expo export --platform web --output-dir dist-web && node tests/screens.mjs",
+    "test:screens": "expo export --platform web --output-dir dist-web && node tests/screens.mjs && node tests/two-phones.mjs",
     "apk": "expo prebuild --platform android && cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64 && cp app/build/outputs/apk/release/app-release.apk ../munchlore.apk",
     "postinstall": "patch-package"
   },

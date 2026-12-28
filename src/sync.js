@@ -27,7 +27,9 @@ export const backup = () => (saved().other ? 'other' : saved().off ? 'off' : 'on
 
 let state = { busy: false, error: null };
 export const status = () => state;
-const report = (v) => { state = { ...state, ...v }; store.changed(); };
+/** A shared list looks for news this often while it is on screen. */
+export const LIVE_MS = 5000;
+const report = (v) => { const next = { ...state, ...v }; if (next.busy !== state.busy || next.error !== state.error) { state = next; store.changed(); } };
 let onEnded = () => {};
 /** Called when someone else ended the shared list, or removed this person from it. */
 export const onHouseholdEnded = (f) => { onEnded = f; };
@@ -35,7 +37,8 @@ export const onHouseholdEnded = (f) => { onEnded = f; };
 function takeInfo(info) {
   const before = saved(), h = info.household;
   if (before.household && before.household.id !== h?.id) { delete before.spaces[before.household.id]; if (!h) onEnded(); }
-  update({ user: before.user ?? (info.personal ? info.user : null), other: Boolean(before.user && before.user !== info.user), household: h, spaces: before.spaces });
+  const next = { user: before.user ?? (info.personal ? info.user : null), other: Boolean(before.user && before.user !== info.user), household: h && { ...h, seq: undefined } };
+  if (fingerprint(next) !== fingerprint({ user: before.user, other: before.other, household: before.household })) update({ ...next, spaces: before.spaces });
 }
 
 /** Returns false if the server changed meanwhile and this has to start again. */
@@ -51,7 +54,7 @@ async function syncSpace(space, kinds, canWrite, stillMe) {
   for (const kind of new Set([...safe.map((r) => r.kind)])) KINDS[kind].write(new Map([...merged.next].filter(([key]) => key.startsWith(`${kind}/`)).map(([key, data]) => [key.slice(kind.length + 1), data])));
   base = merged.base; cursor = space.seq;
   const keep = () => update({ spaces: { ...saved().spaces, [space.id]: { cursor, base } } });
-  keep();
+  if (rows.length || cursor !== known?.cursor) keep();
   if (!canWrite) return true;
   const now = new Map(kinds.flatMap((kind) => KINDS[kind].all().map(([id, data]) => [`${kind}/${id}`, data])));
   const todo = changes(now, base);
@@ -66,14 +69,15 @@ async function syncSpace(space, kinds, canWrite, stillMe) {
   return true;
 }
 
-async function run() {
+/** quiet: only looking for news from others. This phone's own changes have asked for a full run themselves. */
+async function run(quiet) {
   const me = cloud.session()?.email, stillMe = () => cloud.session()?.email === me;
   for (let tries = 0; tries < 4; tries++) {
     const info = await cloud.syncStart();
     if (!stillMe()) return;
     takeInfo(info);
     let done = true;
-    if (info.personal && backup() === 'on') {
+    if (info.personal && backup() === 'on' && !(quiet && info.personal.seq === saved().spaces[info.personal.id]?.cursor)) {
       done = await syncSpace(info.personal, info.household ? ['recipe', 'price', 'plan'] : ['recipe', 'price', 'plan', 'item'], info.plus, stillMe);
       if (done && info.plus && stillMe()) update({ at: new Date().toISOString() });
     }
@@ -85,18 +89,20 @@ async function run() {
 
 let running = null, again = false, timer = null;
 /** One at a time. Asking while one runs makes it run once more, so the newest change is always sent. */
-export function syncNow() {
+export function syncNow(quiet = false) {
   // If the phone's storage didn't open, everything looks deleted. Never send that.
   if (!cloud.ready() || !cloud.session() || !store.persistent) return Promise.resolve();
-  if (running) { again = true; return running; }
-  clearTimeout(timer);
+  if (running) { again ||= !quiet; return running; }
+  if (!quiet) clearTimeout(timer);
   running = (async () => {
-    report({ busy: true });
-    try { do { again = false; await run(); } while (again); report({ busy: false, error: null }); } catch (e) { report({ busy: false, error: e.reason ?? 'failed' }); if (!e.reason) console.warn(e); }
+    if (!quiet) report({ busy: true });
+    let error = null;
+    try { await run(quiet); while (again) { again = false; await run(); } } catch (e) { again = false; error = e.reason ?? 'failed'; if (!e.reason) console.warn(e); }
+    report({ busy: false, error });
   })().finally(() => { running = null; });
   return running;
 }
-export function syncSoon(ms = 1500) { clearTimeout(timer); timer = setTimeout(syncNow, ms); }
+export function syncSoon(ms = 1500) { clearTimeout(timer); timer = setTimeout(() => syncNow(), ms); }
 
 /** Turning backup on also accepts this account for what is on the phone. */
 export function setBackup(on) {
@@ -113,6 +119,13 @@ export async function family(action, args) {
   if (leaving) update({ household: null, spaces: Object.fromEntries(Object.entries(saved().spaces).filter(([id]) => id !== leaving.id)) });
   takeInfo(info);
   syncNow();
+}
+
+/** Follows the household's list while it is on screen. Returns a function that stops it. */
+export function follow() {
+  syncNow(true);
+  const every = setInterval(() => { if (household() && AppState.currentState === 'active') syncNow(true); }, LIVE_MS);
+  return () => clearInterval(every);
 }
 
 /** Starts it all. Returns a function that stops it. */

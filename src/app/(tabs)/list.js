@@ -1,24 +1,28 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { CATEGORIES } from '../../data/ingredients.js';
 import { display } from '../../lib/units.js';
 import { parseIngredientLine } from '../../lib/parse.js';
-import { addItem, toggle } from '../../lib/shopping.js';
-import { cheapest, storeName, storeTotals } from '../../lib/prices.js';
+import { addItem, putBack, toggle } from '../../lib/shopping.js';
+import { cheapest, storeName } from '../../lib/prices.js';
 import { ingredientNames, t } from '../../i18n/index.js';
 import { euros, quantity } from '../../format.js';
 import * as store from '../../store.js';
-import { Button, C, Empty, font, H1, H2, Hint, Icon, IconButton, s, T } from '../../components/ui';
+import * as sync from '../../sync.js';
+import { Button, C, Empty, font, H1, Icon, IconButton, s, T } from '../../components/ui';
 import { Page, toast } from '../../components/screen';
 import { ItemSheet, PriceSheet } from '../../components/list-sheets';
+import { CheapestCard, ShareRow } from '../../components/list-plus';
 
 export default function List() {
   store.useStore();
+  const router = useRouter();
   const { width, fontScale } = useWindowDimensions(), narrow = width / fontScale < 340; // a small phone or large text
   const [text, setText] = useState(''), [editing, setEditing] = useState(null), [pricing, setPricing] = useState(null);
   const list = store.shopping(), left = list.filter((i) => !i.checked), done = list.filter((i) => i.checked), { system } = store.settings();
-  const totals = storeTotals(store.prices(), left);
-  const undoable = (next, message) => { const before = store.shopping(); store.setShopping(next); toast(message, { label: t('common.undo'), run: () => store.setShopping(before) }); };
+  useFocusEffect(useCallback(() => sync.follow(), []));
+  const undoable = (next, message) => { const before = store.shopping(), kept = new Set(next.map((i) => i.id)), removed = new Set(before.filter((i) => !kept.has(i.id)).map((i) => i.id)); store.setShopping(next); toast(message, { label: t('common.undo'), run: () => store.setShopping(putBack(store.shopping(), before, removed)) }); };
   const add = () => {
     if (!text.trim()) return;
     const { catalogueId, name, nameFi, amount, unit, category } = parseIngredientLine(text), before = list.length;
@@ -46,15 +50,14 @@ export default function List() {
   return (
     <Page tab>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44, marginBottom: 16 }}><H1 style={{ flex: 1 }}>{t('list.title')}</H1><T color={C.soft}>{list.length ? (left.length ? t('list.left', { n: left.length }) : t('list.done')) : ''}</T></View>
+      <ShareRow onPress={() => router.push('/family')} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <TextInput value={text} onChangeText={setText} accessibilityLabel={t('list.addLabel')} placeholder={t('list.placeholder')} placeholderTextColor={C.hint} returnKeyType="done" submitBehavior="submit" onSubmitEditing={add} style={[s.input, font(400, 17, 1.3), { flex: 1, minWidth: 0 }]} />
         <Button kind="primary" title={t('list.add')} onPress={add} style={{ borderRadius: 10 }} />
       </View>
       {list.length ? <>
         {CATEGORIES.map((c) => aisle(c, t(`cat.${c}`), left.filter((i) => i.category === c)))}
-        {totals.length ? <View testID="totals" style={x.totals}><H2 style={{ fontSize: 17 }}>{t('price.totals')}</H2>
-          {totals.map((v) => <View key={v.chain + v.store} style={x.total}><View style={{ flex: 1 }}><T>{storeName(v)}</T><T size={14} color={C.soft}>{t('price.covers', { n: v.count, of: v.of })}{v.old ? `, ${t('price.recipeOld')}` : ''}</T></View><T size={19} weight={700}>{euros(v.total)}</T></View>)}
-          <Hint>{t('price.totalsHint')}</Hint></View> : null}
+        {left.length ? <CheapestCard items={left} onPress={() => router.push('/stores')} /> : null}
         {aisle('done', t('list.ticked'), done)}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 24 }}>{done.length ? <Button small title={t('list.clearTicked')} onPress={() => undoable(left, t('list.cleared'))} /> : null}<Button small kind="quiet" title={t('list.clearAll')} onPress={() => undoable([], t('list.cleared'))} /></View>
       </> : <Empty title={t('list.empty')} hint={t('list.emptyHint')} />}
@@ -69,6 +72,4 @@ const x = StyleSheet.create({
   box: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: C.navy, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' },
   struck: { textDecorationLine: 'line-through' },
   price: { minWidth: 52, maxWidth: 104, minHeight: 44, paddingLeft: 10, justifyContent: 'center', alignItems: 'flex-end' },
-  totals: { marginTop: 20, padding: 14, borderRadius: 14, backgroundColor: C.white },
-  total: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: C.line },
 });
