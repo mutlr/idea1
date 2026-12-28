@@ -5,13 +5,13 @@ import { FOODS } from '../src/data/foods.js';
 import { CATALOGUE, CATEGORIES, matchIngredient } from '../src/data/ingredients.js';
 import { searchRecipes, emptyFilters, parseQuery } from '../src/lib/search.js';
 import { display, convertTemperatures } from '../src/lib/units.js';
-import { parseIngredientLine as line, parseRecipeText, parseNumber } from '../src/lib/parse.js';
+import { parseIngredientLine as line, parseIngredientLine, parseRecipeText, parseNumber } from '../src/lib/parse.js';
 import { addItem, addRecipe, toggle, editItem } from '../src/lib/shopping.js';
 import { suggestDiets, ingredient, estimateNutrition } from '../src/lib/recipe.js';
 import { checkLink, importFromLink, importFromCaption, youtubeId } from '../src/importer.js';
 import { addPrice, cheapest, cost, isOld, recipeCost, storeTotals } from '../src/lib/prices.js';
 import { joinWrapped } from '../src/lib/text-lines.js';
-import { minutes } from '../src/lib/web-recipe.js';
+import { fromPage, minutes } from '../src/lib/web-recipe.js';
 import en from '../src/i18n/en.js';
 
 const find = (q, f = {}, sort) => searchRecipes(SAMPLES, q, { ...emptyFilters(), ...f }, sort).results;
@@ -244,4 +244,30 @@ test('a user name above the caption is the creator, not the title', () => {
   const r = parseRecipeText('cook.tester\nCreamy salmon pasta\nIngredients:\n300 g salmon fillet');
   assert.equal(r.title, 'Creamy salmon pasta'); assert.equal(r.creator.name, '@cook.tester');
   assert.equal(parseRecipeText('porridge\n2 dl oats').title, 'porridge');
+});
+
+test('messy captions: one line, short macros, tins, scoops, prep plus cooking time', () => {
+  const one = parseRecipeText('the BEST tomato pasta ingredients: 200g pasta, 1 can chopped tomatoes, 3 garlic cloves. method: boil pasta. fry garlic. #pasta');
+  assert.equal(one.title, 'the BEST tomato pasta'); assert.equal(one.ingredients.length, 3); assert.ok(one.steps.length);
+  const m = parseRecipeText('Wraps\n450 kcal | 42P | 38C | 12F\nIngredients:\n500 g chicken breast\nHow to:\nFor the wrap:\nFry it.\nFollow @fit for more').nutrition;
+  assert.deepEqual([m.calories, m.protein, m.carbs, m.fat, m.estimated], [450, 42, 38, 12, false]);
+  assert.deepEqual(parseRecipeText('Wraps\nIngredients:\n1 egg\nHow to:\nFor the wrap:\nFry it.\nFollow @fit for more').steps, ['Fry it.']);
+  assert.equal(parseRecipeText('Tacos\nPrep: 10 min\nCook: 20 min\nIngredients:\n1 egg').timeMinutes, 30);
+  const line = (x) => { const i = parseIngredientLine(x); return [i.amount, i.unit, i.catalogueId]; };
+  assert.deepEqual(line('2 x 400g tins chickpeas'), [2, 'can', 'chickpeas']); assert.deepEqual(line('1 scoop protein powder'), [30, 'g', 'whey']); assert.deepEqual(line('1 stick butter'), [113, 'g', 'butter']);
+});
+
+test('wording found on real recipe sites', () => {
+  const line = (x) => { const i = parseIngredientLine(x); return [i.amount, i.unit, i.name, i.note]; };
+  assert.deepEqual(line('2 and 1/2 cups (285g) flour*'), [2.5, 'cup', 'flour', '']);
+  assert.deepEqual(line('4 fluid ounces apple juice'), [4, 'floz', 'apple juice', '']);
+  assert.deepEqual(line('a handful of walnuts'), [null, 'pcs', 'walnuts', 'a handful']);
+  assert.equal(parseIngredientLine('1 tsp paprika').category, 'spices'); assert.equal(parseIngredientLine('2 paprika').category, 'produce');
+});
+
+test('pages that mark the recipe in their text keep the page footer out of the steps', () => {
+  const r = fromPage(`<main><div itemscope itemtype="http://schema.org/Recipe"><h1 itemprop="name">Oat bars</h1><span itemprop="recipeYield">8 bars</span><meta itemprop="totalTime" content="PT25M">
+    <p itemprop="ingredients">For the base:</p><p itemprop="ingredients">200 g <a href="/x">oats</a></p><p itemprop="ingredients">2 eggs</p>
+    <div itemprop="recipeInstructions"><ol><li>Mix.</li><li>Bake.</li></ol></div></div><p>Related posts</p></main>`);
+  assert.deepEqual([r.title, r.servings, r.timeMinutes, r.ingredients.length, r.steps], ['Oat bars', 8, 25, 2, ['Mix.', 'Bake.']]);
 });

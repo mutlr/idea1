@@ -101,7 +101,7 @@ export default function Discover() {
 }
 const x = StyleSheet.create({
   brand: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, marginBottom: 14 },
-  search: { height: 54, paddingLeft: 18, paddingRight: 52, borderWidth: 2, borderColor: C.navy, borderRadius: 27, backgroundColor: C.white, color: C.ink },
+  search: { minHeight: 54, paddingLeft: 18, paddingRight: 52, borderWidth: 2, borderColor: C.navy, borderRadius: 27, backgroundColor: C.white, color: C.ink },
   searchIcon: { position: 'absolute', right: 5, top: 5 },
   ask: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 44, marginTop: 8, paddingHorizontal: 6 },
   row: { flexGrow: 0, marginTop: 8, marginHorizontal: -PAD }, rowIn: { gap: 8, paddingHorizontal: PAD, paddingVertical: 4 },

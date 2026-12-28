@@ -21,10 +21,12 @@ const BULLET = /^\s*(?:[-–—•*·▪◦‣✅✔👉➡▢□☐]\uFE0F?\s*)
 
 /** "1 (400 g) can chickpeas, drained" -> { amount, unit, name, note, ... } */
 export function parseIngredientLine(line) {
-  let s = line.replace(BULLET, '').replace(/\s+/g, ' ').trim();
+  let s = line.replace(BULLET, '').replace(/\*+(?=\s|$|,)/g, '').replace(/\s+/g, ' ').trim(); // stars point to footnotes
   let amount = null, unit = 'pcs', note = '';
   s = s.replace(/^((?:juice|zest)(?: (?:and|&) (?:juice|zest))?) of\s+/i, (_, w) => { note = w.toLowerCase(); return ''; });
   s = s.replace(/^(pinch|ripaus)\s/i, '1 $1 ');
+  s = s.replace(/^(\d+)\s*[x×]\s*\d+(?:[.,]\d+)?\s*(?:g|ml|oz)\.?\s+(cans?|tins?|packs?|packets?)\b/i, '$1 $2'); // "2 x 400 g tins" is 2 tins
+  s = s.replace(/^(\d+) (?:and|&) (?=\d+\/\d|[¼½¾⅓⅔⅛])/i, '$1 ').replace(/^(?:an?|one) and an? half /i, '1 1/2 '); // "2 and 1/2 cups"
   const m = s.match(new RegExp(`^(?:about |approx\\.? |ca\\.? )?(${NUM})(?:\\s*(?:-|–|to)\\s*(${NUM}))?\\s*(?:x\\s+)?`, 'i'));
   if (m) {
     amount = parseNumber(m[2]) ?? parseNumber(m[1]); // a range buys the larger amount
@@ -34,13 +36,18 @@ export function parseIngredientLine(line) {
     s = s.replace(/^(a|an|one|half)\s+(a\s+|an\s+)?/i, '');
   }
   const takeUnit = () => {
-    s = s.replace(/^fl\.? oz\.?\s/i, 'floz ');
+    s = s.replace(/^fl(?:uid|\.)?[ -]?(?:oz\.?|ounces?)\s/i, 'floz ');
     const w = s.match(/^([\p{L}]+)\.?(?=\s|$)/u);
     const u = w && parseUnit(w[1]);
     if (!u) return false;
     unit = u; s = s.slice(w[0].length).trim().replace(/^of\s+/i, '');
     return true;
   };
+  // Measures with a usual weight: a scoop of protein powder and an American stick of butter.
+  const measure = amount != null && s.match(/^(scoops?|sticks?)\s+(?:of\s+)?(?=.*(?:protein|whey|butter))/i);
+  if (measure) { amount *= /^sc/i.test(measure[1]) ? 30 : 113; s = `g ${s.slice(measure[0].length)}`; }
+  const handful = amount != null && s.match(/^(?:small |large |big |good )?handfuls?\s+(?:of\s+)?/i);
+  if (handful) { note = `${amount === 1 ? 'a' : amount} ${handful[0].replace(/\s+(?:of\s+)?$/i, '').toLowerCase()}`; amount = null; s = s.slice(handful[0].length); }
   if (amount != null) s = s.replace(/^(?:heads?|stalks?|ribs?)\s+(?:of\s+)?/i, '');
   if (amount != null && takeUnit() && UNITS[unit].family === 'mass') s = s.replace(/^(?:cans?|tins?|packs?|packages?|jars?|pkg)\.?\s+(?:of\s+)?/i, '');
   // A weight in brackets is more exact than "1 can".
@@ -59,6 +66,8 @@ export function parseIngredientLine(line) {
   const tail = name.match(/^(.+?)\s+(cloves?|slices?)$/i);
   if (tail && unit === 'pcs' && amount != null) { name = tail[1]; unit = parseUnit(tail[2]); }
   if (unit === 'pcs' && amount != null && /^(garlic|valkosipulin ?kyn(si|ttä))$/i.test(name)) unit = 'clove';
+  // "Paprika" by the spoon is the spice; otherwise it can be the vegetable, as in Finnish.
+  if (/^(?:tsp|tbsp|pinch)$/.test(unit) && /(^|\s)paprika$/i.test(name)) name += ' powder';
   return ingredient({ name, amount, unit, note });
 }
 
@@ -70,22 +79,31 @@ const HEAD_ING = /^(?:the\s+)?(?:ingredients?|ainekset|you(?:'|’)?ll need|you 
 const HEAD_STEP = /^(?:method|steps?|instructions?|directions?|preparation|how to(?: make(?: it)?)?|(?:valmistus)?ohje(?:et)?|valmistus|näin teet|tee näin)\s*(?::|$)/iu;
 const HEAD_OTHER = /^(?:nutrition|macros?|per serving|notes?|tips?)\b/i;
 const MEASURED = new RegExp(`^${NUM}\\s*(?:k?g|[dcm]?l|rkl|tl|tbsp|tsp|cups?|oz|lbs?)(?![\\p{L}])`, 'iu');
+const CHATTER = /^(?:please\s+)?(?:follow|like and|save this|share this|tag (?:a|your)|link in bio|comment)\b/i;
 const STEP_VERB = /^(?:add|bake|beat|blend|boil|bring|brown|chop|combine|cook|cover|cut|drain|dice|divide|fold|fry|garnish|grate|grill|heat|leave|let|marinate|mash|melt|mix|place|pour|preheat|put|reduce|rinse|roast|season|serve|shape|simmer|slice|spread|sprinkle|stir|taste|then|thread|toast|top|toss|transfer|turn|warm|whisk)\b/i;
 
 export function parseRecipeText(text) {
-  const raw = text.replace(/\r/g, '').replace(/\u00a0/g, ' ');
+  const raw = text.replace(/\r/g, '').replace(/\u00a0/g, ' ')
+    // Some captions are one long line: "Tomato pasta ingredients: 200 g pasta, ... method: boil the pasta."
+    .replace(/([^\n]) +((?:ingredients|ainekset|method|instructions|directions|ohje|valmistus)\s*:)/gi, (all, before, head) => (/[\p{L}]/u.test(before) && /^(?:the|of|to)$/i.test(before) ? all : `${before}\n${head}`));
   const grab = (re) => { const m = raw.match(re); return m ? parseNumber(m[1]) : null; };
+  // "42P | 38C | 12F": only when at least two stand together.
+  const shorthand = raw.match(/(?:\b\d+\s*g?\s*[PCF]\b[\s|/,•·-]*){2,3}/)?.[0] ?? '';
+  const short = (l) => { const m = shorthand.match(new RegExp(`(\\d+)\\s*g?\\s*${l}\\b`)); return m ? +m[1] : null; };
   // Only count macros given for the whole serving, not "500 g chicken".
   const macros = {
     calories: grab(/(\d{2,4})\s*(?:kcal|calories|cals?)\b/i) ?? grab(/(?:kcal|calories)\s*:?\s*(\d{2,4})/i),
-    protein: grab(/(\d+(?:[.,]\d+)?)\s*g\s*(?:of\s+)?protein(?!\s+(?:powder|bar))\b/i) ?? grab(/protein\s*:\s*(\d+)/i),
-    carbs: grab(/(\d+(?:[.,]\d+)?)\s*g\s*(?:of\s+)?carb(?:s|ohydrates?)?\b/i) ?? grab(/carb(?:s|ohydrates?)?\s*:\s*(\d+)/i),
-    fat: grab(/(\d+(?:[.,]\d+)?)\s*g\s*(?:of\s+)?fat\b/i) ?? grab(/\bfat\s*:\s*(\d+)/i),
+    protein: grab(/(\d+(?:[.,]\d+)?)\s*g\s*(?:of\s+)?protein(?!\s+(?:powder|bar))\b/i) ?? grab(/protein\s*:\s*(\d+)/i) ?? short('P'),
+    carbs: grab(/(\d+(?:[.,]\d+)?)\s*g\s*(?:of\s+)?carb(?:s|ohydrates?)?\b/i) ?? grab(/carb(?:s|ohydrates?)?\s*:\s*(\d+)/i) ?? short('C'),
+    fat: grab(/(\d+(?:[.,]\d+)?)\s*g\s*(?:of\s+)?fat\b/i) ?? grab(/\bfat\s*:\s*(\d+)/i) ?? short('F'),
   };
   const servings = grab(/(?:serves|servings?\s*:|makes|portions?\s*:)\s*(\d+)/i) ?? grab(/(\d+)\s*(?:servings|portions|annosta)(?!\p{L})/iu);
   const hours = grab(/(\d+(?:[.,]\d+)?)\s*(?:h|hrs?|hours?)\b/i);
   const labelled = raw.match(/(?:total(?: time)?|time|ready in|takes)\s*:?\s*(?:(\d+)\s*(?:h|hrs?|hours?)\s*)?(?:(\d+)\s*min)?/i);
   let time = labelled && (labelled[1] || labelled[2]) ? (+labelled[1] || 0) * 60 + (+labelled[2] || 0) : null;
+
+  const part = (w) => +(raw.match(new RegExp(`^\\W*${w}(?:[a-z]* time)?\\s*:?\\s*(\\d+)\\s*min`, 'im'))?.[1] ?? 0);
+  if (time == null && part('prep') && part('cook(?:ing)?')) time = part('prep') + part('cook(?:ing)?');
 
   // A screenshot of a caption starts with the creator's user name: "cook.tester".
   const user = raw.trim().match(/^(?=[a-z0-9._]*[._])[a-z0-9][a-z0-9._]{2,29}(?=\n)/)?.[0] ?? '';
@@ -96,9 +114,14 @@ export function parseRecipeText(text) {
   let title = '', mode = null;
   const ings = [], steps = [], loose = [];
   const meta = (l) => /^(?:serves|servings?|makes|portions?|time|total|ready in|takes|prep|cook time|recipe by|by)\b\s*:?\s*[\d@a-z]/i.test(l) && l.length < 60 && !STEP_VERB.test(l) || /^@[\w.]+$/.test(l) || /^https?:/.test(l);
-  const splitList = (s) => s.split(/\s*[;•]\s*|,\s+(?=\d|[¼½¾⅓⅔⅛]|a\s)/).filter(Boolean);
+  const splitList = (s) => s.split(/\s*[;•]\s*|,\s+(?=\d|[¼½¾⅓⅔⅛]|(?:a|an|some|handful|pinch)\s)/).filter(Boolean);
   const cleanStep = (l) => l.replace(BULLET, '').replace(/^(?:step\s*)?\d+\uFE0F?\u20E3?\s*[.):\-]?\s*/i, '').replace(/\s*(#[\p{L}\p{N}_]+\s*)+$/u, '').trim();
-  const splitSteps = (s) => (/(?:^|\s)\d+[.)]\s/.test(s) ? s.split(/(?:^|\s)\d+[.)]\s+/) : s.split(/(?<=[.!])\s+(?=\p{Lu})/u)).map((x) => x.trim()).filter(Boolean);
+  const splitSteps = (l) => {
+    const s = l.replace(/\s*(#[\p{L}\p{N}_]+\s*)+$/u, '');
+    // Some people never use capitals. Then a full stop is all there is to go by.
+    const parts = /(?:^|\s)\d+[.)]\s/.test(s) ? s.split(/(?:^|\s)\d+[.)]\s+/) : s.split(/(?<=[.!])\s+\p{Lu}/u.test(s) ? /(?<=[.!])\s+(?=\p{Lu})/u : /(?<=[.!])\s+/);
+    return parts.map((x) => x.trim()).filter(Boolean);
+  };
 
   for (const line of lines) {
     const bare = line.replace(BULLET, '').replace(/^[^\p{L}\p{N}@#]+/u, '').replace(/\*\*/g, '');
@@ -113,7 +136,7 @@ export function parseRecipeText(text) {
     // "200 g tofu" on the first line is an ingredient, and "1. Fry" a step: the text was pasted without its title.
     if (!title && mode == null && !MEASURED.test(bare) && !/^\d+[.)]\s/.test(bare)) { title = bare.replace(/\s*(#[\p{L}\p{N}_]+\s*)+$/u, '').replace(/\s*@[\w.]+/g, '').trim(); continue; }
     if (mode === 'ing') { if (!/:$/.test(bare)) ings.push(bare); continue; }
-    if (mode === 'step') { const s = cleanStep(line); if (s && !/^#/.test(s)) steps.push(s); continue; }
+    if (mode === 'step') { const s = cleanStep(line); if (s && !/^#/.test(s) && !(s.length < 40 && /:$/.test(s)) && !CHATTER.test(s)) steps.push(s); continue; }
     if (mode == null) loose.push(line);
   }
   // No headings: judge each line by its shape.
@@ -138,7 +161,7 @@ export function parseRecipeText(text) {
     cuisine: findCuisine(raw), mealTypes: findMeals(raw),
     diets: suggestDiets(ingredients) ?? [],
     nutrition: stated
-      ? { calories: macros.calories ?? est.calories, protein: macros.protein ?? est.protein, carbs: macros.carbs ?? est.carbs, fat: macros.fat ?? est.fat, estimated: false }
+      ? { calories: macros.calories ?? est.calories, protein: macros.protein ?? est.protein, carbs: macros.carbs ?? est.carbs, fat: macros.fat ?? est.fat, estimated: ['calories', 'protein', 'carbs', 'fat'].some((k) => macros[k] == null) }
       : est.counted ? est : {},
   });
 }

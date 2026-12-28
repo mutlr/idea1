@@ -1,6 +1,6 @@
 /** The frame of a screen, the bottom sheet and the short messages. */
 import { useEffect, useState } from 'react';
-import { Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, H2, IconButton, PAD, T } from './ui';
@@ -12,15 +12,16 @@ export function BackButton({ to = '/', style }) {
   const router = useRouter();
   return <IconButton icon="back" label={t('common.back')} onPress={() => (router.canGoBack() ? router.back() : router.replace(to))} style={style} />;
 }
-/** A scrolling page. `dock` stays at the bottom, above the keyboard. */
-export function Page({ children, back, right, dock, tab, scrollRef }) {
+/** A scrolling page. `dock` stays at the bottom, above the keyboard. Long lists go in `rows`, [{ key, node }]: only those near the screen are drawn. */
+export function Page({ children, back, right, dock, tab, scrollRef, rows }) {
   const inset = useSafeAreaInsets();
+  const content = [x.page, { paddingTop: inset.top + PAD, paddingBottom: (tab || dock ? 0 : inset.bottom) + 32 }];
   return (
     <KeyboardAvoidingView behavior={avoid} style={{ flex: 1, backgroundColor: C.enamel }}>
-      <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" contentContainerStyle={[x.page, { paddingTop: inset.top + PAD, paddingBottom: (tab || dock ? 0 : inset.bottom) + 32 }]}>
+      {rows ? <FlatList data={rows} renderItem={({ item }) => item.node} ListHeaderComponent={<View>{children}</View>} initialNumToRender={6} windowSize={7} keyboardShouldPersistTaps="handled" contentContainerStyle={content} /> : <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" contentContainerStyle={content}>
         {back !== undefined ? <View style={x.top}><BackButton to={back || '/'} style={{ marginLeft: -10 }} />{right}</View> : null}
         {children}
-      </ScrollView>
+      </ScrollView>}
       {dock ? <View style={[x.dock, { paddingBottom: inset.bottom + 12 }]}>{dock}</View> : null}
     </KeyboardAvoidingView>
   );

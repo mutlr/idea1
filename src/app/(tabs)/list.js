@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { CATEGORIES } from '../../data/ingredients.js';
 import { display } from '../../lib/units.js';
 import { parseIngredientLine } from '../../lib/parse.js';
@@ -14,6 +14,7 @@ import { ItemSheet, PriceSheet } from '../../components/list-sheets';
 
 export default function List() {
   store.useStore();
+  const { width, fontScale } = useWindowDimensions(), narrow = width / fontScale < 340; // a small phone or large text
   const [text, setText] = useState(''), [editing, setEditing] = useState(null), [pricing, setPricing] = useState(null);
   const list = store.shopping(), left = list.filter((i) => !i.checked), done = list.filter((i) => i.checked), { system } = store.settings();
   const totals = storeTotals(store.prices(), left);
@@ -26,13 +27,13 @@ export default function List() {
     if (next.length === before) toast(t('list.combined'));
   };
   const line = (i) => {
-    const [name, second] = ingredientNames(i), q = display(i.amount, i.unit, system, { roundUp: true }), best = i.checked ? null : cheapest(store.prices(), i);
+    const [name, second] = ingredientNames(i), q = display(i.amount, i.unit, system, { roundUp: true }), size = quantity(q), best = i.checked ? null : cheapest(store.prices(), i);
     return (
       <View key={i.id} testID="item" style={x.item}>
-        <Pressable accessibilityRole="checkbox" accessibilityLabel={name} accessibilityState={{ checked: i.checked }} aria-checked={i.checked} onPress={() => store.setShopping(toggle(store.shopping(), i.id))} style={x.tick}>
+        <Pressable accessibilityRole="checkbox" accessibilityLabel={[name, size].filter(Boolean).join(', ')} accessibilityState={{ checked: i.checked }} aria-checked={i.checked} onPress={() => store.setShopping(toggle(store.shopping(), i.id))} style={x.tick}>
           <View style={[x.box, i.checked && { backgroundColor: C.navy }]}>{i.checked ? <Icon name="check" size={18} color={C.white} /> : null}</View>
-          <View style={{ flex: 1 }}><T lines={1.25} color={i.checked ? C.soft : C.ink} style={i.checked && x.struck}>{name}</T>{second ? <T size={14} color={C.soft} accessibilityLanguage="fi">{second}</T> : null}</View>
-          <T weight={i.checked ? 400 : 700} color={i.checked ? C.soft : C.ink} style={i.checked && x.struck}>{quantity(q)}</T>
+          <View style={{ flex: 1 }}><T lines={1.25} color={i.checked ? C.soft : C.ink} style={i.checked && x.struck}>{name}</T>{narrow && size ? <T weight={i.checked ? 400 : 700} color={i.checked ? C.soft : C.ink} style={i.checked && x.struck}>{size}</T> : null}{second ? <T size={14} color={C.soft} accessibilityLanguage="fi">{second}</T> : null}</View>
+          {narrow ? null : <T weight={i.checked ? 400 : 700} color={i.checked ? C.soft : C.ink} style={i.checked && x.struck}>{size}</T>}
         </Pressable>
         {i.checked ? null : <Pressable accessibilityRole="button" accessibilityLabel={t('list.priceOf', { name })} onPress={() => setPricing(i)} style={x.price}>
           {best ? <><T size={16} weight={700} color={C.navy} lines={1.2}>{euros(best.buy)}</T><T size={14} color={C.soft} lines={1.2} numberOfLines={2} style={{ textAlign: 'right' }}>{storeName(best.p)}</T></> : <T size={14} weight={600} color={C.navy} lines={1.2} style={{ textAlign: 'right' }}>{t('list.addPrice')}</T>}

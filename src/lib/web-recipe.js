@@ -19,7 +19,7 @@ export function minutes(iso) {
 }
 
 function build({ title, creator, servings, time, lines, steps, nutrition = {}, tags = '' }) {
-  const ingredients = lines.map(parseIngredientLine).filter((i) => i.name);
+  const ingredients = lines.filter((l) => !/^\D*:$/.test(l.trim())).map(parseIngredientLine).filter((i) => i.name);
   const n = Math.min(50, Math.max(1, servings || 2));
   const est = estimateNutrition(ingredients, n);
   const stated = nutrition.calories > 0;
@@ -69,13 +69,28 @@ function schemaFromDocument(doc) {
   return null;
 }
 
+/** Older sites mark the recipe inside the page's own text instead. */
+function schemaFromMarkup(doc) {
+  const root = doc.querySelector('[itemtype$="schema.org/Recipe"]') ?? doc;
+  const all = (prop) => root.querySelectorAll(`[itemprop~="${prop}"]`);
+  const one = (prop) => { const e = all(prop)[0]; return e && (e.getAttribute('content') ?? e.getAttribute('datetime') ?? e.innerHTML); };
+  const inside = (e) => { const items = e.querySelectorAll('li, p'); return (items.length ? items : [e]).map((i) => i.innerHTML); };
+  const recipeIngredient = [...all('recipeIngredient'), ...all('ingredients')].map((e) => e.innerHTML);
+  if (recipeIngredient.length < 2) return null;
+  return {
+    name: one('name') ?? doc.querySelector('h1')?.innerHTML, author: plain(one('author')), recipeIngredient, recipeInstructions: all('recipeInstructions').flatMap(inside),
+    ...Object.fromEntries(['recipeYield', 'totalTime', 'prepTime', 'cookTime', 'recipeCategory', 'recipeCuisine'].map((k) => [k, plain(one(k))])),
+    nutrition: Object.fromEntries(['calories', 'proteinContent', 'carbohydrateContent', 'fatContent'].map((k) => [k, plain(one(k))])),
+  };
+}
+
 /** Keeps line breaks where the page has them, and drops what is not text. */
 const readable = (html) => parse(html.replace(/<(script|style|figure|noscript|svg)\b[\s\S]*?<\/\1>/gi, '').replace(/<br\s*\/?>/gi, '\n').replace(/<li\b[^>]*>/gi, '$&- ').replace(/<\/(?:p|li|h[1-6]|div|tr)>/gi, '\n$&')).textContent;
 
 /** An article body: a recipe card we recognise, or "Ingredients" and "Method" headings. */
 export function fromArticle(html, { title, author, tags = '' }) {
   const doc = parse(html);
-  const schema = schemaFromDocument(doc);
+  const schema = schemaFromDocument(doc) ?? schemaFromMarkup(doc);
   if (schema) return fromSchema(schema);
   const text = (sel, root = doc) => root.querySelector(sel)?.textContent.trim() ?? '';
   const texts = (sel) => [...doc.querySelectorAll(sel)].map((e) => e.textContent.replace(/[▢☐]/g, '').replace(/\s+/g, ' ').trim()).filter(Boolean);
@@ -102,7 +117,7 @@ export function fromArticle(html, { title, author, tags = '' }) {
 /** A whole page, as the site sends it to any browser. */
 export function fromPage(html) {
   const doc = parse(html);
-  const schema = schemaFromDocument(doc);
+  const schema = schemaFromDocument(doc) ?? schemaFromMarkup(doc);
   if (schema) return fromSchema(schema);
   const body = doc.querySelector('article') ?? doc.querySelector('main');
   const meta = (name) => plain(doc.querySelector(`meta[property="${name}"]`)?.getAttribute('content'));

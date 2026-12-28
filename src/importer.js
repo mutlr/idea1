@@ -81,7 +81,7 @@ async function readPage(url) {
   try {
     const res = await fetch(url, { credentials: 'omit', headers: { accept: 'text/html' }, signal: timeLimit(15000) });
     return res.ok && /html/.test(res.headers.get('content-type') ?? '') ? fromPage(await res.text()) : null;
-  } catch { return null; }
+  } catch (e) { console.warn(e); return 'unreachable'; }
 }
 
 async function fromYouTube(url, key) {
@@ -109,6 +109,7 @@ export async function importFromLink(link, { youtubeKey = '' } = {}) {
   if (platform === 'tiktok') return ask({ creator: new URL(url).pathname.match(/\/(@[\w.]+)/)?.[1] ?? '' });
   if (platform === 'instagram') return ask();
   const recipe = await fromWordPress(url) || await readPage(url);
+  if (recipe === 'unreachable') return ask({}, recipe);
   return recipe?.ingredients.length ? found(recipe) : ask({}, 'siteClosed');
 }
 
