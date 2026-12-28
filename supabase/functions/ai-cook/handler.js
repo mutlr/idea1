@@ -14,8 +14,8 @@ const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frida
 const UNITS = ['g', 'kg', 'oz', 'lb', 'ml', 'dl', 'l', 'tsp', 'tbsp', 'cup', 'floz', 'pcs', 'clove', 'slice', 'can', 'pack', 'pinch'];
 const CUISINES = ['finnish', 'american', 'chinese', 'french', 'greek', 'indian', 'italian', 'japanese', 'korean', 'mediterranean', 'mexican', 'middle-eastern', 'spanish', 'thai', 'vietnamese', 'other'];
 const GOALS = {
-  cheaper: 'Make it cheaper to cook in Finland. Replace the most expensive ingredients with ones that usually cost clearly less per portion. You know typical price levels only, so never state a price.',
-  protein: 'Raise the protein per serving clearly while keeping calories about the same. Replace ingredients with higher-protein ones, or change the amounts of the ones already there.',
+  cheaper: 'Make it cheaper to cook in Finland. Replace the most expensive ingredients with ones that usually cost clearly less per portion. You know typical price levels only, so never state a price. At most 6 swaps.',
+  protein: 'Raise the protein per serving clearly while keeping calories about the same. Replace ingredients with higher-protein ones, or change the amounts of the ones already there. At most 6 swaps.',
   'lactose-free': 'Make it lactose-free. Replace every ingredient that contains lactose with a lactose-free version or a food that has none, and leave the rest alone. Do not miss any.',
 };
 const text = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
@@ -101,7 +101,7 @@ ${DATA}`,
     async run(b, body, { ask }) {
       const answer = await ask({
         instructions: `You change a recipe by swapping ingredients. ${GOALS[b.goal]}
-The dish must stay the same kind of dish and still work: right texture, cooking time and taste. Keep the diets it already has. Change as few lines as the goal needs, at most 6.
+The dish must stay the same kind of dish and still work: right texture, cooking time and taste. Keep the diets it already has. Change as few lines as the goal needs.
 Return only the lines that change, by their number "n", with the new ingredient and its amount for the whole recipe. Use foods that ordinary Finnish supermarkets sell.
 Write in the recipe's language. Give each swap a reason of at most 15 words, without prices or nutrition figures.
 Then return every cooking step that must read differently, by its number and with its full new text. Leave the other steps out.
