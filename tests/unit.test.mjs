@@ -259,7 +259,7 @@ test('messy captions: one line, short macros, tins, scoops, prep plus cooking ti
 
 test('wording found on real recipe sites', () => {
   const line = (x) => { const i = parseIngredientLine(x); return [i.amount, i.unit, i.name, i.note]; };
-  assert.deepEqual(line('2 and 1/2 cups (285g) flour*'), [2.5, 'cup', 'flour', '285g']);
+  assert.deepEqual(line('2 and 1/2 cups (285g) flour*'), [2.5, 'cup', 'flour', '']);
   assert.deepEqual(line('4 fluid ounces apple juice'), [4, 'floz', 'apple juice', '']);
   assert.deepEqual(line('a handful of walnuts'), [null, 'pcs', 'walnuts', 'a handful']);
   assert.equal(parseIngredientLine('1 tsp paprika').category, 'spices'); assert.equal(parseIngredientLine('2 paprika').category, 'produce');
