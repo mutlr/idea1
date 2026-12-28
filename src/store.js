@@ -1,19 +1,21 @@
 /**
  * Everything the app remembers. Reads are instant, from memory; each change is written to the phone at once.
- * Screens call useStore() to redraw when something changes. To sync between phones later, change only this file.
+ * Screens call useStore() to redraw when something changes. src/sync.js copies it to the server, and is told of each edit.
  */
 import { useSyncExternalStore } from 'react';
 import * as storage from './storage';
 import { makeRecipe } from './lib/recipe.js';
 
-const state = { saved: new Map(), shopping: [], prices: [], shared: [], draft: null, session: null, settings: { system: 'metric', youtubeKey: '', member: null, signingIn: '' } };
+const state = { saved: new Map(), shopping: [], prices: [], shared: [], draft: null, session: null, sync: null, settings: { system: 'metric', youtubeKey: '', member: null, signingIn: '' } };
 export let persistent = true;
-let version = 0, onError = () => {};
+let version = 0, onError = () => {}, edited = () => {};
 const listeners = new Set();
-const changed = () => { version++; listeners.forEach((f) => f()); };
+export const changed = () => { version++; listeners.forEach((f) => f()); };
 const subscribe = (f) => { listeners.add(f); return () => listeners.delete(f); };
 export const useStore = () => useSyncExternalStore(subscribe, () => version, () => version);
 export const onSaveError = (fn) => { onError = fn; };
+/** Called after the person changes something that is synced, but not after a sync wrote it. */
+export const onEdit = (fn) => { edited = fn; };
 
 const read = (key) => { const v = storage.get(key); return v ? JSON.parse(v) : null; };
 function write(key, value) {
@@ -27,6 +29,7 @@ export function load() {
     state.prices = read('prices') ?? [];
     state.shared = (read('shared') ?? []).map(makeRecipe);
     state.draft = read('draft');
+    state.sync = read('sync');
     Object.assign(state.settings, read('settings'));
   } catch (e) { console.warn('Storage unavailable', e); persistent = false; }
   // The key that protects the sign-in can be lost, for example when a phone is restored: then sign in again.
@@ -41,14 +44,24 @@ export const getSaved = (id) => state.saved.get(id) ?? null;
 export function saveRecipe(r) {
   const recipe = { ...r, savedAt: r.savedAt ?? new Date().toISOString() };
   state.saved.set(recipe.id, recipe);
-  write(`recipe:${recipe.id}`, recipe);
+  write(`recipe:${recipe.id}`, recipe); edited();
 }
-export function removeRecipe(id) { state.saved.delete(id); write(`recipe:${id}`, null); }
+export function removeRecipe(id) { state.saved.delete(id); write(`recipe:${id}`, null); edited(); }
+/** For a sync: the saved recipes become exactly these. */
+export function replaceRecipes(list) {
+  const before = state.saved;
+  state.saved = new Map(list.map((r) => [r.id, r]));
+  for (const id of before.keys()) if (!state.saved.has(id)) write(`recipe:${id}`, null);
+  for (const r of list) if (before.get(r.id) !== r) write(`recipe:${r.id}`, r);
+}
+/** What the last sync agreed on; see src/sync.js. */
+export const sync = () => state.sync;
+export function setSync(v) { state.sync = v; write('sync', v); }
 
 export const shopping = () => state.shopping;
-export function setShopping(list) { state.shopping = list; write('shopping', list); }
+export function setShopping(list, synced) { state.shopping = list; write('shopping', list); if (!synced) edited(); }
 export const prices = () => state.prices;
-export function setPrices(list) { state.prices = list; write('prices', list); }
+export function setPrices(list, synced) { state.prices = list; write('prices', list); if (!synced) edited(); }
 export const settings = () => state.settings;
 export function setSetting(k, v) { state.settings = { ...state.settings, [k]: v }; write('settings', state.settings); }
 /** The shared library as last fetched. */

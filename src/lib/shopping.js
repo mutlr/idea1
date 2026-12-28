@@ -44,12 +44,14 @@ export function addRecipe(list, recipe, servings) {
 
 export function toggle(list, id) {
   const item = list.find((i) => i.id === id);
+  if (!item) return list; // someone else just removed it from the shared list
   const next = { ...item, checked: !item.checked };
   return next.checked ? list.map((i) => (i.id === id ? next : i)) : addItem(list.filter((i) => i.id !== id), next);
 }
 
 export function editItem(list, id, changes) {
   const old = list.find((i) => i.id === id);
+  if (!old) return list;
   const next = { ...old, ...changes };
   if (changes.name && changes.name !== old.name) {
     const m = matchIngredient(changes.name);
@@ -60,4 +62,11 @@ export function editItem(list, id, changes) {
   const others = list.filter((i) => i.id !== id);
   const merged = addItem(others, next);
   return merged.length > others.length ? replaceAt(list, at, next) : merged;
+}
+
+/** Undo for removing: puts back what went missing, and keeps what others added to a shared list meanwhile. */
+export function putBack(now, before, removed) {
+  const ids = new Set(now.map((i) => i.id)), back = before.filter((i) => ids.has(i.id) || removed.has(i.id));
+  const known = new Set(back.map((i) => i.id)), current = new Map(now.map((i) => [i.id, i]));
+  return [...back.map((i) => current.get(i.id) ?? i), ...now.filter((i) => !known.has(i.id))];
 }

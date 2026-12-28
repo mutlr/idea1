@@ -20,7 +20,7 @@ async function call(path, { method = 'GET', body, token = '', headers = {}, time
       headers: { apikey: config.key, ...(token && { authorization: `Bearer ${token}` }), ...(body && { 'content-type': 'application/json' }), ...headers } });
   } catch { throw new CloudError('offline'); }
   const data = await res.json().catch(() => null);
-  if (!res.ok) throw Object.assign(new CloudError(data?.error_code ?? data?.error ?? 'failed'), { status: res.status });
+  if (!res.ok) throw Object.assign(new CloudError(data?.error_code ?? data?.error ?? (data?.code === 'P0001' ? data.message : 'failed')), { status: res.status });
   return data;
 }
 
@@ -110,4 +110,28 @@ export async function aiSearch(query, recipes) {
   const find = (id) => recipes.find((r) => r.id === id) ?? store.shared().find((r) => r.id === id);
   if (results.some((x) => !find(x.id))) await refreshLibrary().catch(() => {}); // added since the app was opened
   return results.map((x) => ({ reason: x.reason, recipe: find(x.id) })).filter((x) => x.recipe);
+}
+
+/** Backup and sync; src/sync.js decides what to send. */
+const rpc = async (name, body = {}) => call(`/rest/v1/rpc/${name}`, { method: 'POST', token: await token(), body, timeout: 30000 });
+export async function syncStart() {
+  const info = await rpc('sync_start');
+  if (info.error) throw new CloudError(info.error);
+  return info;
+}
+/** Everything that changed after number `after`, up to `until`. A phone that has nothing yet doesn't need the deletions. */
+export async function pull(space, after, until) {
+  const rows = [], PAGE = 500;
+  for (let page, from = after; !page || page.length === PAGE; from = page.at(-1)?.seq) {
+    page = await call(`/rest/v1/sync_rows?select=kind,id,data,seq&space=eq.${space}&seq=gt.${from}&seq=lte.${until}${after ? '' : '&data=not.is.null'}&order=seq&limit=${PAGE}`, { token: await token(), timeout: 30000 });
+    rows.push(...page);
+  }
+  return rows;
+}
+export const push = (space, since, rows) => rpc('sync_push', { p_space: space, p_since: since, p_rows: rows });
+/** action: create, invite, join, leave or remove. */
+export async function household(action, args = {}) {
+  const info = await rpc(`household_${action}`, args);
+  if (info.error) throw new CloudError(info.error);
+  return info;
 }

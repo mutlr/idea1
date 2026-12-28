@@ -70,3 +70,31 @@ export function recipeCost(prices, recipe) {
   }
   return { perServing: total / recipe.servings, count, of: items.length, old };
 }
+
+/**
+ * Where the whole list costs least. Stores are compared only on items priced in every one of them, because a store
+ * with fewer prices would otherwise look cheaper. Stores with too few prices are left out of the comparison.
+ */
+export function compareStores(prices, items) {
+  const stores = new Map();
+  for (const item of items) for (const p of pricesFor(prices, item)) {
+    const c = cost(item, p);
+    if (!c) continue;
+    const key = `${p.chain}|${p.store}`, s = stores.get(key) ?? { key, chain: p.chain, store: p.store, buy: new Map(), old: false };
+    s.buy.set(item.id, c.buy); s.old ||= isOld(p);
+    stores.set(key, s);
+  }
+  const all = [...stores.values()].sort((a, b) => b.buy.size - a.buy.size);
+  const shared = (list) => items.filter((i) => list.every((s) => s.buy.has(i.id)));
+  let compared = all;
+  while (compared.length > 1 && shared(compared).length * 2 < compared[0].buy.size) compared = compared.slice(0, -1);
+  const common = compared.length > 1 ? shared(compared) : [];
+  const row = (s) => ({ ...s, total: common.reduce((n, i) => n + s.buy.get(i.id), 0), missing: items.filter((i) => !s.buy.has(i.id)) });
+  const ranked = compared.map(row).sort((a, b) => a.total - b.total || b.buy.size - a.buy.size);
+  const few = common.length ? all.filter((s) => !compared.includes(s)).map(row) : [];
+  if (!common.length) return { ranked: [], few: all.map(row), common: 0, of: items.length, saving: 0, split: null };
+  // Buying each item where it is cheapest, if that beats one store.
+  const picks = common.map((i) => ranked.reduce((a, b) => (b.buy.get(i.id) < a.buy.get(i.id) - 0.001 ? b : a)));
+  const splitTotal = common.reduce((n, i, k) => n + picks[k].buy.get(i.id), 0), saves = ranked[0].total - splitTotal;
+  return { ranked, few, common: common.length, of: items.length, saving: ranked[1].total - ranked[0].total, split: saves > 0.005 ? { saves, stores: ranked.filter((s) => picks.includes(s)) } : null };
+}
