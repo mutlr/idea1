@@ -35,6 +35,9 @@ export function parseIngredientLine(line) {
     amount = /^half/i.test(s) ? 0.5 : 1;
     s = s.replace(/^(a|an|one|half)\s+(a\s+|an\s+)?/i, '');
   }
+  // The amount can come last, as on a shopping list or in a caption: "milk 1 l", "Chicken - 200 g".
+  const last = amount == null && s.match(new RegExp(`^(\\D*\\p{L}\\)?)\\s*[-–:]?\\s+(${NUM})\\s*(\\p{L}+)?\\.?$`, 'u'));
+  if (last && parseNumber(last[2]) && (!last[3] || parseUnit(last[3]))) { amount = parseNumber(last[2]); s = `${last[3] ?? ''} ${last[1]}`.trim(); }
   const takeUnit = () => {
     s = s.replace(/^fl(?:uid|\.)?[ -]?(?:oz\.?|ounces?)\s/i, 'floz ');
     const w = s.match(/^([\p{L}]+)\.?(?=\s|$)/u);

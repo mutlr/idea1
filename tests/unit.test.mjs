@@ -24,8 +24,8 @@ test('catalogue is consistent', () => {
   for (const f of FOODS) { assert.ok(en[`food.${f.id}`]); for (const id of f.ids) assert.ok(CATALOGUE.some((c) => c.id === id), id); }
   for (const c of CATEGORIES) assert.ok(en[`cat.${c}`]);
 });
-test('12 samples, 3+ creators, every ingredient complete and counted', () => {
-  assert.equal(SAMPLES.length, 12);
+test('45 samples, 3+ creators, every ingredient complete and counted', () => {
+  assert.equal(SAMPLES.length, 45);
   assert.ok(new Set(SAMPLES.map((s) => s.creator.name)).size >= 3);
   for (const s of SAMPLES) { assert.equal(s.nutrition.counted, s.nutrition.total, s.title); for (const i of s.ingredients) assert.ok(i.catalogueId && i.name && i.nameFi && i.unit && i.category && i.amount > 0); }
 });
