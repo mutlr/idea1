@@ -1,8 +1,8 @@
-project_id = "kauha"
+project_id = "munchlore"
 
 [auth]
-site_url = "kauha://account"
-additional_redirect_urls = ["kauha://account"]
+site_url = "munchlore://account"
+additional_redirect_urls = ["munchlore://account"]
 enable_signup = true
 
 [auth.email]

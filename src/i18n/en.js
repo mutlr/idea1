@@ -1,5 +1,5 @@
 export default {
-  'app.name': 'Kauha',
+  'app.name': 'Munchlore',
   'app.noStorage': 'The app can’t open its storage, so nothing you save will be kept after you close it.',
   'app.saveFailed': 'Couldn’t save to this device. Free up some space and try again.',
   'nav.discover': 'Discover', 'nav.import': 'Import', 'nav.mine': 'My recipes', 'nav.list': 'Shopping list',
@@ -20,7 +20,7 @@ export default {
   'account.title': 'Account', 'account.off': 'Accounts aren’t switched on yet. Everything you save stays on this phone.', 'account.lead': 'You only need an account for Plus. There’s no password: we email you a way in.', 'account.email': 'Email', 'account.send': 'Email me', 'account.signIn': 'Sign in',
   'account.sent': 'We emailed {email}. Tap the link in it on this phone. If the email has a code, type it here.', 'account.code': 'Code from the email', 'account.useCode': 'Sign in', 'account.other': 'Use another email', 'account.welcome': 'You’re signed in', 'account.signedOut': 'You’re signed out',
   'account.as': 'Signed in as {email}', 'account.free': 'Free', 'account.freeHint': 'Search, filters, imports, your recipes and the shopping list. Plus adds AI search and isn’t on sale yet.', 'account.plus': 'Plus', 'account.plusHint': 'AI search is included.', 'account.until': 'AI search is included until {date}.',
-  'account.local': 'Your recipes, prices and shopping list stay on this phone. An AI search sends your request and the names, ingredients and nutrition of your recipes to Kauha’s server and Google’s AI.',
+  'account.local': 'Your recipes, prices and shopping list stay on this phone. An AI search sends your request and the names, ingredients and nutrition of your recipes to Munchlore’s server and Google’s AI.',
   'account.signOut': 'Sign out', 'account.delete': 'Delete account', 'account.deleteHint': 'This deletes your account and plan for good. Recipes saved on this phone stay.', 'account.deleteYes': 'Delete account', 'account.deleted': 'Your account is deleted',
   'library.add': 'Add to the shared library', 'library.added': 'Everyone can now find this recipe',
   'cloud.err.offline': 'Couldn’t connect. Check your internet and try again.', 'cloud.err.failed': 'That didn’t work. Try again in a moment.', 'cloud.err.wait': 'Too many emails for now. Try again in an hour.', 'cloud.err.code': 'That code is wrong or too old. Check it, or ask for a new email.', 'cloud.err.email': 'Enter a full email address, like name@example.com.', 'cloud.err.notAllowed': 'This email can’t sign in yet.', 'cloud.err.link': 'That sign-in link is too old or was asked for on another phone. Ask for a new email.',

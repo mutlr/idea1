@@ -42,8 +42,8 @@ async function token() {
   return session().access;
 }
 
-/** The email's link opens the app at its Account screen: kauha://account */
-const home = () => Linking.createURL('account', { scheme: 'kauha' });
+/** The email's link opens the app at its Account screen: munchlore://account */
+const home = () => Linking.createURL('account', { scheme: 'munchlore' });
 export async function sendCode(email) {
   await call(`/auth/v1/otp?redirect_to=${encodeURIComponent(home())}`, { method: 'POST', body: { email, create_user: true } });
   store.setSetting('signingIn', email);

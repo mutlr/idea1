@@ -1,5 +1,5 @@
 {
-  "name": "kauha",
+  "name": "munchlore",
   "version": "2.0.0",
   "main": "expo-router/entry",
   "dependencies": {
@@ -34,7 +34,7 @@
     "test": "node --test tests/unit.test.mjs",
     "test:sql": "node --test tests/sql.test.mjs",
     "test:screens": "expo export --platform web --output-dir dist-web && node tests/screens.mjs",
-    "apk": "expo prebuild --platform android && cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64 && cp app/build/outputs/apk/release/app-release.apk ../kauha.apk",
+    "apk": "expo prebuild --platform android && cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64 && cp app/build/outputs/apk/release/app-release.apk ../munchlore.apk",
     "postinstall": "patch-package"
   },
   "private": true,

@@ -1,4 +1,4 @@
-# Kauha
+# Munchlore
 
 A recipe app for Android and iPhone, made with React Native and Expo (SDK 58). Everything except accounts, Plus and the shared library works without a server. Data stays on the phone.
 
@@ -6,7 +6,7 @@ A recipe app for Android and iPhone, made with React Native and Expo (SDK 58). E
 
 Run `npm install` first.
 
-- `npm run apk`: builds an installable Android app into `kauha.apk`. Needs the Android SDK (`ANDROID_HOME`) and JDK 17
+- `npm run apk`: builds an installable Android app into `munchlore.apk`. Needs the Android SDK (`ANDROID_HOME`) and JDK 17
 - `npm run android`, `npm run ios`: build and open on a connected phone or simulator. iOS needs a Mac
 - `npm test`: logic tests
 - `npm run test:screens`: every feature on a phone-sized screen, in a browser build. First run `npx playwright install chromium`
@@ -27,7 +27,7 @@ Run `npm install` first.
 ## Before publishing
 
 - **Name:** `name`, `slug` and `scheme` in `app.json`, and `app.name` in `src/i18n/en.js`. A new `scheme` also has to change in `src/cloud.js` and in Supabase under Authentication, URL Configuration.
-- **App ID:** `app.kauha.test` in `app.json` is a placeholder. It can't change after the first release on a store.
+- **App ID:** `com.munchlore.app` in `app.json` can still change, but not after the first release on a store.
 - **Signing:** `npm run apk` signs with the public debug key. A store release needs a private key, kept out of this repository.
 
 ## How imports work
@@ -41,7 +41,7 @@ Everything is in `src/importer.js`. Pages are read only when the user asks, and 
 | YouTube | Title and channel. The description too, with a free API key added under Import settings |
 | TikTok, Instagram | The link and TikTok handle are kept. The caption comes from a screenshot, read on the phone, or pasted text |
 
-Links, text and pictures can also be shared to Kauha from other apps.
+Links, text and pictures can also be shared to Munchlore from other apps.
 
 ## Accounts, Plus and AI search
 
