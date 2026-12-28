@@ -140,6 +140,7 @@ await step('Recipe page: nutrition, servings, units, save, list', async () => {
   await card('Oven salmon').scrollIntoViewIfNeeded().catch(() => {}); await go('/recipe/sample-dill-salmon'); await h('Oven salmon'); await shot('recipe');
   assert.match(await id('fact-protein').innerText(), /49/); assert.match(await id('ingredients').innerText(), /350 g[\s\S]*lohi/);
   await btn('More servings').tap(); await btn('More servings').tap(); assert.match(await id('servings').innerText(), /4/); assert.match(await id('ingredients').innerText(), /700 g/); await btn('US').tap(); assert.match(await id('ingredients').innerText(), /lb/); await btn('Metric').tap();
+  const first = id('step').first(); await first.tap(); assert.equal(await first.getAttribute('aria-checked'), 'true'); await first.tap(); assert.equal(await first.getAttribute('aria-checked'), 'false');
   assert.equal(await btn('Open original').count(), 0, 'a sample has no original'); await btn('Save').tap(); await says('Saved to My recipes'); await btn('Saved').tap(); await btn('Undo').tap(); await btn('Saved').waitFor();
   await btn('Add to shopping list').tap(); await btn('Add to shopping list').waitFor({ state: 'detached' }); await btn('Added. View shopping list').tap(); await h('Shopping list'); assert.match(await id('item').filter({ hasText: 'potato' }).innerText(), /1 kg/);
 });
@@ -207,7 +208,7 @@ await step('Plus tools are locked without Plus', async () => {
   await go('/import'); await btn('Clean up with AI').tap(); await h('Munchlore Plus'); await says('Ingredient swaps'); await shot('plus'); await btn('Sign in').tap(); await h('Account');
 });
 await step('Plus: plan a week, change it, and fill the shopping list', async () => {
-  await asMember(); await go(); await page.getByRole('link', { name: 'Plan my week' }).tap(); await h('Weekly meal plan');
+  await asMember(); await go(); await page.getByRole('link', { name: /^Meal plan/ }).tap(); await h('Weekly meal plan');
   await field('Calories a day').fill('99'); await btn('Plan my week').tap(); await says('from 1000 to 6000'); await field('Calories a day').fill('2000'); await field('Protein a day (g)').fill('140'); await page.getByRole('checkbox', { name: 'Snack' }).tap(); await btn('More people').tap(); assert.match(await id('people').innerText(), /2 people/); await field('Anything else? (optional)').fill('no fish on day 1'); await shot('plan-setup');
   // The AI leaves day 7 out and names one recipe that doesn't exist. The app has to fill both in.
   ai.answer = (input) => { const rows = input.split('\n').filter((l) => l.startsWith('{')).map((l) => JSON.parse(l)); const of = (m) => rows.filter((r) => r.meals.includes(m)); return { picks: [1, 2, 3, 4, 5, 6].flatMap((day) => ['breakfast', 'lunch', 'dinner', 'snack'].map((meal) => ({ day, meal, n: day === 3 && meal === 'dinner' ? 999 : of(meal)[day % of(meal).length].n }))) }; };
@@ -230,7 +231,7 @@ await step('Plus: smart import cleans up messy text', async () => {
 await step('Plus: ingredient swaps make a new recipe', async () => {
   const find = async (goal) => { await page.getByRole('radio', { name: goal }).tap(); await btn('Find swaps').tap(); };
   ai.answer = (input) => { assert.match(input, /salmon/); return { swaps: [{ n: 0, name: 'rainbow trout', food: 'rainbow trout', amount: 350, unit: 'g', note: '', reason: 'Usually costs less than salmon' }, { n: 77, name: 'x', food: 'x', amount: 1, unit: 'g', note: '', reason: '' }], steps: [{ n: 1, text: 'Lay the trout in a dish.' }] }; };
-  await go('/recipe/sample-dill-salmon'); await btn('Swap ingredients with AI').tap(); await h('Swap ingredients'); await find('Cheaper'); await says('1 swap'); await says('Lay the trout'); await shot('swap'); await btn('Save as a new recipe').tap(); await h('Oven salmon with dill potatoes (cheaper)'); assert.match(await id('ingredients').innerText(), /trout/); await btn('Edit').waitFor();
+  await go('/recipe/sample-dill-salmon'); await btn('Swap with AI').tap(); await h('Swap ingredients'); await find('Cheaper'); await says('1 swap'); await says('Lay the trout'); await shot('swap'); await btn('Save as a new recipe').tap(); await h('Oven salmon with dill potatoes (cheaper)'); assert.match(await id('ingredients').innerText(), /trout/); await btn('Edit').waitFor();
   await go('/swap/sample-dill-salmon'); await page.getByRole('radio', { name: 'Lactose-free' }).tap(); await says('already lactose-free');
   ai.answer = () => ({ swaps: [{ n: 1, name: 'white beans', food: 'canned white beans', amount: 400, unit: 'g', note: '', reason: 'More protein than potato' }], steps: [] }); await find('More protein'); await says('Per serving, estimated'); const [now, was] = [await id('new-protein').innerText(), 49]; assert.ok(parseInt(now, 10) > was); await shot('swap-protein');
   ai.answer = () => ({ swaps: [], steps: [] }); await btn('Find swaps').tap(); await says('No good swaps found'); assert.equal(await btn('Save as a new recipe').count(), 0);

@@ -4,7 +4,7 @@ import { SvgXml } from 'react-native-svg';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { recipeArt } from '../../lib/art.js';
-import { convertTemperatures, display } from '../../lib/units.js';
+import { display } from '../../lib/units.js';
 import { recipeCost } from '../../lib/prices.js';
 import { addRecipe } from '../../lib/shopping.js';
 import { safeUrl } from '../../lib/recipe.js';
@@ -15,6 +15,7 @@ import * as store from '../../store.js';
 import * as cloud from '../../cloud.js';
 import { Button, C, Empty, H1, H2, IconButton, PAD, RecipeBadge, Segment, T } from '../../components/ui';
 import { BackButton, Page, toast } from '../../components/screen';
+import { Steps } from '../../components/steps';
 import { Video } from '../../components/video';
 import { videoOf } from '../../lib/video.js';
 
@@ -71,8 +72,8 @@ export default function Recipe() {
         {onlyCopy ? null : <Button icon={saved ? 'saved' : 'mine'} kind={saved ? 'saved' : 'plain'} title={t(saved ? 'recipe.saved' : 'recipe.save')} onPress={save} style={x.action} />}
         {own ? <Button icon="edit" title={t('common.edit')} onPress={() => router.push(`/edit/${r.id}`)} style={x.action} /> : null}
         {url && !video ? <Button icon="open" title={t('recipe.open')} onPress={open} style={x.action} /> : null}
+        {r.ingredients.length ? <Button icon="swap" title={t('swap.entry')} onPress={() => router.push(`/swap/${r.id}`)} style={x.action} /> : null}
       </View>
-      {r.ingredients.length ? <Button wide icon="swap" title={t('swap.entry')} onPress={() => router.push(`/swap/${r.id}`)} style={{ marginTop: 10 }} /> : null}
       {own && cloud.member()?.editor ? <Button wide icon="plus" title={t('library.add')} busy={busy} onPress={publish} style={{ marginTop: 10 }} /> : null}
       {tags.length ? <T size={15} color={C.soft} style={{ marginTop: 16 }}>{tags.join(' · ')}</T> : null}
 
@@ -97,10 +98,8 @@ export default function Recipe() {
       </View>
       {price.count > 0 ? <View style={{ marginTop: 14 }}><T weight={700}>{t('price.recipe', { price: euros(price.perServing) })}</T><T size={14} color={C.soft}>{t('price.recipeCovers', { n: price.count, of: price.of })}{price.old ? `, ${t('price.recipeOld')}` : ''}</T></View> : null}
 
-      <H2 style={{ marginTop: 32, marginBottom: 10 }}>{t('recipe.steps')}</H2>
-      {r.steps.length ? r.steps.map((step, i) => (
-        <View key={i} style={{ flexDirection: 'row', gap: 14, marginBottom: 18 }}><View style={x.num}><T size={15} weight={700} color={C.navy} lines={1.3}>{i + 1}</T></View><T style={{ flex: 1 }}>{convertTemperatures(step, system)}</T></View>
-      )) : <T>{t('recipe.noSteps')}</T>}
+      <H2 style={{ marginTop: 32, marginBottom: 4 }}>{t('recipe.steps')}</H2>
+      <Steps steps={r.steps} system={system} />
     </Page>
   );
 }
@@ -113,5 +112,4 @@ const x = StyleSheet.create({
   tools: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 12, marginBottom: 6 },
   round: { borderWidth: 1.5, borderColor: C.line, backgroundColor: C.white },
   ing: { flexDirection: 'row', gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.line },
-  num: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: C.navy, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' },
 });

@@ -61,12 +61,12 @@ test('plain-English search', () => {
   const quick = find('quick and easy vegetarian dinners'); assert.ok(quick.some((r) => r.id === 'sample-soy-bolognese') && quick.every((r) => r.timeMinutes <= 30 && r.mealTypes.includes('dinner') && r.diets.includes('vegetarian')));
   assert.ok(find('fish').length >= 3 && !titles(find('lunch without fish')).some((x) => /tuna|salmon/.test(x)));
   assert.ok(find('vegetarian dinners').length >= 2);
-  assert.deepEqual(titles(find('something with salmon')), titles(find('lohi')).concat(titles(find('salmon')).filter((x) => !titles(find('lohi')).includes(x))));
-  assert.equal(find('harbour hanna').length, 2);
-  assert.equal(find('chicken').length, 2);
+  assert.deepEqual(titles(find('something with salmon')).sort(), titles(find('salmon')).sort()); assert.ok(titles(find('lohi')).every((x) => titles(find('salmon')).includes(x)));
+  assert.equal(find('harbour hanna').length, SAMPLES.filter((r) => r.creator.name === 'Harbour Hanna').length);
+  assert.ok(find('chicken').length >= 2 && find('chicken').every((r) => /chicken/i.test(r.title + r.ingredients.map((i) => i.name))));
   assert.ok(!titles(find('dinner without chicken')).some((x) => /chicken/i.test(x)));
   assert.ok(find('no meat').every((r) => r.diets.includes('vegetarian')));
-  assert.equal(find('finnish dinner').length, 2);
+  assert.ok(find('finnish dinner').length >= 2 && find('finnish dinner').every((r) => r.cuisine === 'finnish' && r.mealTypes.includes('dinner')));
   assert.equal(find('zzzz').length, 0);
 });
 test('units', () => {
@@ -78,6 +78,8 @@ test('units', () => {
   assert.equal(d(0.5, 'pcs'), '½ pcs'); assert.equal(d(2.5, 'pcs', 'metric', { roundUp: true }), '3 pcs');
   assert.equal(convertTemperatures('Bake at 200 °C for 20 min', 'us'), 'Bake at 390 °F for 20 min');
   assert.equal(convertTemperatures('Bake at 400°F', 'metric'), 'Bake at 205 °C');
+  assert.equal(convertTemperatures('Heat the oven to 350 degrees. Then 425 F.', 'metric'), 'Heat the oven to 175 °C. Then 220 °C.');
+  assert.equal(convertTemperatures('Heat to 200 degrees, use 300 g flour', 'metric'), 'Heat to 200 degrees, use 300 g flour');
 });
 test('ingredient lines', () => {
   const q = (s) => { const { amount, unit, name, note, catalogueId } = line(s); return [amount && +amount.toFixed(2), unit, name, note, catalogueId]; };

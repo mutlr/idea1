@@ -11,6 +11,7 @@ import { emptyFilters, searchRecipes } from '../../lib/search.js';
 import { MEAL_TYPES } from '../../lib/recipe.js';
 import { t } from '../../i18n/index.js';
 import * as store from '../../store.js';
+import * as cloud from '../../cloud.js';
 import { Badge, Button, C, Chip, Empty, font, H1, Hint, Icon, IconButton, Logo, PAD, RecipeCard, s, Select, T } from '../../components/ui';
 import { FilterSheet } from '../../components/filter-sheet';
 
@@ -63,12 +64,11 @@ export default function Discover() {
         <TextInput value={query} onChangeText={setQuery} accessibilityLabel={t('discover.search')} placeholder={t('discover.placeholder')} placeholderTextColor={C.hint} selectionColor={C.navy} returnKeyType="search" autoCorrect={false} style={[x.search, font(400, 17, 1.3)]} />
         <View style={x.searchIcon}>{query ? <IconButton icon="close" label={t('discover.clear')} onPress={() => setQuery('')} /> : <View pointerEvents="none" style={s.iconBtn}><Icon name="discover" /></View>}</View>
       </View>
-      <Pressable accessibilityRole="link" accessibilityLabel={t('ai.entry')} onPress={() => router.push('/ai')} style={({ pressed }) => [x.ask, pressed && { opacity: 0.6 }]}>
-        <Icon name="spark" /><T weight={600} color={C.navy} style={{ textDecorationLine: 'underline' }}>{t('ai.entry')}</T><Badge style={{ backgroundColor: C.cloud, alignSelf: 'center' }}>{t('ai.plus')}</Badge>
-      </Pressable>
-      <Pressable accessibilityRole="link" accessibilityLabel={t('plan.entry')} onPress={() => router.push('/plan')} style={({ pressed }) => [x.ask, { marginTop: 0 }, pressed && { opacity: 0.6 }]}>
-        <Icon name="calendar" /><T weight={600} color={C.navy} style={{ textDecorationLine: 'underline' }}>{t('plan.entry')}</T><Badge style={{ backgroundColor: C.cloud, alignSelf: 'center' }}>{t('ai.plus')}</Badge>
-      </Pressable>
+      <View style={x.tools}>{[['/ai', 'spark', 'ai.entry'], ['/plan', 'calendar', 'plan.entry']].map(([to, icon, name]) => (
+        <Pressable key={to} accessibilityRole="link" accessibilityLabel={cloud.isPlus() ? t(name) : `${t(name)}, ${t('ai.plus')}`} onPress={() => router.push(to)} style={({ pressed }) => [x.tool, pressed && { opacity: 0.6 }]}>
+          <Icon name={icon} /><T weight={600} color={C.navy} lines={1.2} style={{ flexShrink: 1 }}>{t(name)}</T>{cloud.isPlus() ? null : <Badge style={{ backgroundColor: C.cloud, alignSelf: 'center' }}>{t('ai.plus')}</Badge>}
+        </Pressable>
+      ))}</View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={x.row} contentContainerStyle={x.rowIn} accessibilityLabel={t('browse.meals')}>
         {meal('', t('browse.all'))}{MEAL_TYPES.map((m) => meal(m, t(`meal.${m}`)))}
       </ScrollView>
@@ -106,7 +106,8 @@ const x = StyleSheet.create({
   brand: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, marginBottom: 14 },
   search: { minHeight: 54, paddingLeft: 18, paddingRight: 52, borderWidth: 2, borderColor: C.navy, borderRadius: 27, backgroundColor: C.white, color: C.ink },
   searchIcon: { position: 'absolute', right: 5, top: 5 },
-  ask: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 44, marginTop: 8, paddingHorizontal: 6 },
+  tools: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12, marginBottom: 4 },
+  tool: { flexGrow: 1, flexBasis: 150, minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 14, backgroundColor: C.white },
   row: { flexGrow: 0, marginTop: 8, marginHorizontal: -PAD }, rowIn: { gap: 8, paddingHorizontal: PAD, paddingVertical: 4 },
   food: { width: 78, alignItems: 'center' },
   ring: { width: 72, height: 72, marginBottom: 5, borderRadius: 36, borderWidth: 3, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },

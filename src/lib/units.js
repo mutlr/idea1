@@ -64,7 +64,8 @@ export function display(amount, unit, system = 'metric', { roundUp = false } = {
 
 /** Convert oven temperatures written in step text. */
 export function convertTemperatures(text, system) {
-  return text.replace(/(\d{2,3})(?:\s*[-–]\s*(\d{2,3}))?\s*(?:°|º|degrees\s*)\s*([CF])\b/gi, (_, a, b, s) => {
+  // "350 F" and "350 degrees" are Fahrenheit: no home oven reaches 300 °C.
+  return text.replace(/\b(\d{3})\s*(?:F\b|degrees(?!\s*[CF]\b|\s*(?:celsius|fahrenheit)))/gi, (all, n) => (+n >= 300 || /f$/i.test(all) ? `${n} °F` : all)).replace(/(\d{2,3})(?:\s*[-–]\s*(\d{2,3}))?\s*(?:°|º|degrees\s*)\s*([CF])\b/gi, (_, a, b, s) => {
     const from = s.toUpperCase(), to = system === 'us' ? 'F' : 'C';
     const f = (n) => (from === to ? n : to === 'F' ? Math.round((n * 1.8 + 32) / 5) * 5 : Math.round((n - 32) / 1.8 / 5) * 5);
     return `${f(+a)}${b ? `–${f(+b)}` : ''} °${to}`;
