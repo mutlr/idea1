@@ -11,7 +11,7 @@ import { suggestDiets, ingredient, estimateNutrition } from '../src/lib/recipe.j
 import { checkLink, importFromLink, importFromCaption, youtubeId } from '../src/importer.js';
 import { addPrice, cheapest, cost, isOld, recipeCost, storeTotals } from '../src/lib/prices.js';
 import { joinWrapped } from '../src/lib/text-lines.js';
-import { minutes } from '../src/lib/web-recipe.js';
+import { fromPage, minutes } from '../src/lib/web-recipe.js';
 import en from '../src/i18n/en.js';
 
 const find = (q, f = {}, sort) => searchRecipes(SAMPLES, q, { ...emptyFilters(), ...f }, sort).results;
@@ -255,4 +255,19 @@ test('messy captions: one line, short macros, tins, scoops, prep plus cooking ti
   assert.equal(parseRecipeText('Tacos\nPrep: 10 min\nCook: 20 min\nIngredients:\n1 egg').timeMinutes, 30);
   const line = (x) => { const i = parseIngredientLine(x); return [i.amount, i.unit, i.catalogueId]; };
   assert.deepEqual(line('2 x 400g tins chickpeas'), [2, 'can', 'chickpeas']); assert.deepEqual(line('1 scoop protein powder'), [30, 'g', 'whey']); assert.deepEqual(line('1 stick butter'), [113, 'g', 'butter']);
+});
+
+test('wording found on real recipe sites', () => {
+  const line = (x) => { const i = parseIngredientLine(x); return [i.amount, i.unit, i.name, i.note]; };
+  assert.deepEqual(line('2 and 1/2 cups (285g) flour*'), [2.5, 'cup', 'flour', '285g']);
+  assert.deepEqual(line('4 fluid ounces apple juice'), [4, 'floz', 'apple juice', '']);
+  assert.deepEqual(line('a handful of walnuts'), [null, 'pcs', 'walnuts', 'a handful']);
+  assert.equal(parseIngredientLine('1 tsp paprika').category, 'spices'); assert.equal(parseIngredientLine('2 paprika').category, 'produce');
+});
+
+test('pages that mark the recipe in their text keep the page footer out of the steps', () => {
+  const r = fromPage(`<main><div itemscope itemtype="http://schema.org/Recipe"><h1 itemprop="name">Oat bars</h1><span itemprop="recipeYield">8 bars</span><meta itemprop="totalTime" content="PT25M">
+    <p itemprop="ingredients">For the base:</p><p itemprop="ingredients">200 g <a href="/x">oats</a></p><p itemprop="ingredients">2 eggs</p>
+    <div itemprop="recipeInstructions"><ol><li>Mix.</li><li>Bake.</li></ol></div></div><p>Related posts</p></main>`);
+  assert.deepEqual([r.title, r.servings, r.timeMinutes, r.ingredients.length, r.steps], ['Oat bars', 8, 25, 2, ['Mix.', 'Bake.']]);
 });

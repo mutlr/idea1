@@ -1,5 +1,5 @@
 /** Shared pieces of interface: text, buttons, fields, chips, icons and pictures. */
-import { memo, useState } from 'react';
+import { Fragment, memo, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { useRouter } from 'expo-router';
@@ -118,12 +118,10 @@ export const RecipeCard = memo(function RecipeCard({ r, reason }) {
     </Pressable>
   );
 });
-/** Two cards side by side; for lists that are never very long. */
-export function Grid({ items }) {
-  const rows = [];
-  for (let i = 0; i < items.length; i += 2) rows.push(items.slice(i, i + 2));
-  return rows.map((row) => <View key={row[0].r.id} style={s.pair}>{row.map((x) => <RecipeCard key={x.r.id} {...x} />)}{row.length === 1 ? <View style={{ flex: 1 }} /> : null}</View>);
-}
+/** Two cards side by side: as rows for a long Page, or all at once with Grid for a short list. */
+export const gridRows = (items, group = '') => items.flatMap((_, i) => (i % 2 ? [] : [items.slice(i, i + 2)]))
+  .map((row) => ({ key: `${group}/${row[0].r.id}`, node: <View style={s.pair}>{row.map((x) => <RecipeCard key={x.r.id} {...x} />)}{row.length === 1 ? <View style={{ flex: 1 }} /> : null}</View> }));
+export const Grid = ({ items }) => gridRows(items).map(({ key, node }) => <Fragment key={key}>{node}</Fragment>);
 
 /** A field that opens a list of choices. */
 export function Select({ label, value, options, onChange, compact, style }) {

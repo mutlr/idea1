@@ -264,7 +264,7 @@ const EVERYDAY = {
   'oats': 'kaurahiutaleita,old fashioned oats,quick oats',
   'basmati-rice': 'riisi',
   'honey': 'hunajaa',
-  'sugar': 'granulated sugar,brown sugar,fariinisokeri,powdered sugar,tomusokeri',
+  'sugar': 'granulated sugar,white sugar,brown sugar,fariinisokeri,powdered sugar,tomusokeri',
   'crushed-tomatoes': 'diced tomatoes,tinned tomatoes,tomato can',
   'coconut-milk': 'kookosmaito,full fat coconut milk',
   'olive-oil': 'extra virgin olive oil',

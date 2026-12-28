@@ -21,11 +21,12 @@ const BULLET = /^\s*(?:[-–—•*·▪◦‣✅✔👉➡▢□☐]\uFE0F?\s*)
 
 /** "1 (400 g) can chickpeas, drained" -> { amount, unit, name, note, ... } */
 export function parseIngredientLine(line) {
-  let s = line.replace(BULLET, '').replace(/\s+/g, ' ').trim();
+  let s = line.replace(BULLET, '').replace(/\*+(?=\s|$|,)/g, '').replace(/\s+/g, ' ').trim(); // stars point to footnotes
   let amount = null, unit = 'pcs', note = '';
   s = s.replace(/^((?:juice|zest)(?: (?:and|&) (?:juice|zest))?) of\s+/i, (_, w) => { note = w.toLowerCase(); return ''; });
   s = s.replace(/^(pinch|ripaus)\s/i, '1 $1 ');
   s = s.replace(/^(\d+)\s*[x×]\s*\d+(?:[.,]\d+)?\s*(?:g|ml|oz)\.?\s+(cans?|tins?|packs?|packets?)\b/i, '$1 $2'); // "2 x 400 g tins" is 2 tins
+  s = s.replace(/^(\d+) (?:and|&) (?=\d+\/\d|[¼½¾⅓⅔⅛])/i, '$1 ').replace(/^(?:an?|one) and an? half /i, '1 1/2 '); // "2 and 1/2 cups"
   const m = s.match(new RegExp(`^(?:about |approx\\.? |ca\\.? )?(${NUM})(?:\\s*(?:-|–|to)\\s*(${NUM}))?\\s*(?:x\\s+)?`, 'i'));
   if (m) {
     amount = parseNumber(m[2]) ?? parseNumber(m[1]); // a range buys the larger amount
@@ -35,7 +36,7 @@ export function parseIngredientLine(line) {
     s = s.replace(/^(a|an|one|half)\s+(a\s+|an\s+)?/i, '');
   }
   const takeUnit = () => {
-    s = s.replace(/^fl\.? oz\.?\s/i, 'floz ');
+    s = s.replace(/^fl(?:uid|\.)?[ -]?(?:oz\.?|ounces?)\s/i, 'floz ');
     const w = s.match(/^([\p{L}]+)\.?(?=\s|$)/u);
     const u = w && parseUnit(w[1]);
     if (!u) return false;
@@ -45,6 +46,8 @@ export function parseIngredientLine(line) {
   // Measures with a usual weight: a scoop of protein powder and an American stick of butter.
   const measure = amount != null && s.match(/^(scoops?|sticks?)\s+(?:of\s+)?(?=.*(?:protein|whey|butter))/i);
   if (measure) { amount *= /^sc/i.test(measure[1]) ? 30 : 113; s = `g ${s.slice(measure[0].length)}`; }
+  const handful = amount != null && s.match(/^(?:small |large |big |good )?handfuls?\s+(?:of\s+)?/i);
+  if (handful) { note = `${amount === 1 ? 'a' : amount} ${handful[0].replace(/\s+(?:of\s+)?$/i, '').toLowerCase()}`; amount = null; s = s.slice(handful[0].length); }
   if (amount != null) s = s.replace(/^(?:heads?|stalks?|ribs?)\s+(?:of\s+)?/i, '');
   if (amount != null && takeUnit() && UNITS[unit].family === 'mass') s = s.replace(/^(?:cans?|tins?|packs?|packages?|jars?|pkg)\.?\s+(?:of\s+)?/i, '');
   // A weight in brackets is more exact than "1 can".
@@ -63,6 +66,8 @@ export function parseIngredientLine(line) {
   const tail = name.match(/^(.+?)\s+(cloves?|slices?)$/i);
   if (tail && unit === 'pcs' && amount != null) { name = tail[1]; unit = parseUnit(tail[2]); }
   if (unit === 'pcs' && amount != null && /^(garlic|valkosipulin ?kyn(si|ttä))$/i.test(name)) unit = 'clove';
+  // "Paprika" by the spoon is the spice; otherwise it can be the vegetable, as in Finnish.
+  if (/^(?:tsp|tbsp|pinch)$/.test(unit) && /(^|\s)paprika$/i.test(name)) name += ' powder';
   return ingredient({ name, amount, unit, note });
 }
 

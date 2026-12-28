@@ -14,7 +14,7 @@ export default function TabsLayout() {
       headerShown: false, sceneStyle: { backgroundColor: C.enamel }, tabBarActiveTintColor: C.lingon, tabBarInactiveTintColor: C.soft, tabBarHideOnKeyboard: true, tabBarAllowFontScaling: false, // like other apps: the bar has a fixed height
       tabBarLabelPosition: 'below',
       tabBarStyle: { height: 68 + inset.bottom, paddingBottom: inset.bottom + 4, paddingTop: 4, backgroundColor: C.white, borderTopWidth: 2, borderTopColor: C.navy, elevation: 0 },
-      tabBarLabelStyle: font(600, 13, 1.2), tabBarBadgeStyle: { backgroundColor: C.lingon, color: C.white, ...font(700, 12, 1.4) },
+      tabBarLabelStyle: font(600, 13, 1.2), tabBarBadgeStyle: { transform: [{ translateX: 7 }, { translateY: -2 }], backgroundColor: C.lingon, color: C.white, ...font(700, 12, 1.4) },
     }}>
       {tab('index', 'discover')}{tab('import', 'import')}{tab('mine', 'mine')}{tab('list', 'list', { tabBarBadge: left || undefined })}
     </Tabs>

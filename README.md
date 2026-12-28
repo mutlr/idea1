@@ -38,7 +38,7 @@ Everything is in `src/importer.js`. Pages are read only when the user asks, and 
 | --- | --- |
 | Recipe websites on WordPress | Read through the site's public REST API |
 | Other recipe websites | The recipe data in the page itself is read. If there is none, the app asks for the text |
-| YouTube | Title and channel. The description too, with a free API key added under Import settings |
+| YouTube | Title and channel. The description too, with a free API key added under YouTube settings |
 | TikTok, Instagram | The link and TikTok handle are kept. The caption comes from a screenshot, read on the phone, or pasted text |
 
 Links, text and pictures can also be shared to Munchlore from other apps.
