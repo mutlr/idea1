@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
+import { useRouter } from '../components/nav';
 import * as cloud from '../cloud.js';
 import * as store from '../store.js';
 import { videoOf } from '../lib/video.js';

@@ -70,3 +70,14 @@ export function putBack(now, before, removed) {
   const known = new Set(back.map((i) => i.id)), current = new Map(now.map((i) => [i.id, i]));
   return [...back.map((i) => current.get(i.id) ?? i), ...now.filter((i) => !known.has(i.id))];
 }
+
+/** Undo for adding: takes back only what was added. What changed since then, by anyone, stays as it is now. */
+export function takeBack(now, before, after) {
+  const old = new Map(before.map((i) => [i.id, i])), added = new Map(after.filter((i) => old.get(i.id) !== i).map((i) => [i.id, i]));
+  return now.flatMap((i) => {
+    const mine = added.get(i.id), was = old.get(i.id);
+    if (!mine) return [i];
+    if (i === mine || (i.amount === mine.amount && i.unit === mine.unit && i.name === mine.name && i.checked === mine.checked)) return was ? [was] : [];
+    return [i];
+  });
+}

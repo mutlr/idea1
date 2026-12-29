@@ -71,15 +71,26 @@ export function buildPlan(picks, recipes, { start, days, meals, goal, people, di
   };
 }
 
-const change = (plan, day, meals) => ({ ...plan, listed: false, days: plan.days.map((d, i) => (i === day ? meals : d)) });
+const servingsOf = (plan) => { const n = {}; for (const m of plan.days.flat()) n[m.recipeId] = (n[m.recipeId] ?? 0) + m.portions * plan.people; return n; };
+/** Servings of each recipe that went on the shopping list. Earlier versions kept only true or false. */
+const listedOf = (plan) => (plan.listed === true ? servingsOf(plan) : plan.listed || {});
+/** What a list that already has part of the plan still needs, and whether it now has food for meals that were taken out. */
+export function unlisted(plan) {
+  const want = servingsOf(plan), has = listedOf(plan);
+  return { more: Object.fromEntries(Object.entries(want).map(([id, n]) => [id, n - (has[id] ?? 0)]).filter(([, n]) => n > 0.01)), extra: Object.entries(has).some(([id, n]) => n > (want[id] ?? 0) + 0.01) };
+}
+const change = (plan, day, meals) => ({ ...plan, listed: plan.listed ? listedOf(plan) : false, days: plan.days.map((d, i) => (i === day ? meals : d)) });
 /** Another recipe for one meal. The day's portions are worked out again. */
 export const changeMeal = (plan, day, id, r, find) => change(plan, day, balance(plan.days[day].map((m) => (m.id === id ? { ...m, recipeId: r.id, title: r.title } : m)), find, plan.goal));
 export const setPortions = (plan, day, id, portions) => change(plan, day, plan.days[day].map((m) => (m.id === id ? { ...m, portions } : m)));
 export const removeMeal = (plan, day, id) => change(plan, day, plan.days[day].filter((m) => m.id !== id));
 
-/** The whole plan's ingredients on the shopping list. `missing` names recipes that are gone from the phone. */
+/** The plan's ingredients on the shopping list, without what the plan put there before. `missing` names recipes that are gone from the phone; `listed` goes in the plan. */
 export function planToList(list, plan, find) {
-  const servings = new Map(), missing = new Set();
-  for (const m of plan.days.flat()) if (find(m.recipeId)) servings.set(m.recipeId, (servings.get(m.recipeId) ?? 0) + m.portions * plan.people); else missing.add(m.title);
-  return { list: [...servings].reduce((l, [id, n]) => addRecipe(l, find(id), n), list), missing: [...missing] };
+  const { more } = unlisted(plan), has = listedOf(plan), listed = { ...has };
+  for (const [id, n] of Object.entries(more)) listed[id] = (has[id] ?? 0) + n;
+  return {
+    list: Object.entries(more).filter(([id]) => find(id)).reduce((l, [id, n]) => addRecipe(l, find(id), n), list),
+    missing: [...new Set(plan.days.flat().filter((m) => !find(m.recipeId)).map((m) => m.title))], listed,
+  };
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import * as Linking from 'expo-linking';
-import { useRouter } from 'expo-router';
+import { useRouter } from '../components/nav';
 import * as cloud from '../cloud.js';
 import * as store from '../store.js';
 import * as sync from '../sync.js';
@@ -29,7 +29,7 @@ export default function Account() {
       <H1>{t('account.title')}</H1>
       {!cloud.ready() ? <Notice>{t('account.off')}</Notice> : session ? <SignedIn email={session.email} /> : waiting
         ? <Ask key="code" lead={t('account.sent', { email: waiting })} label={t('account.code')} go={t('account.useCode')} bad="code" other="code" valid={(v) => /^\d{6,10}$/.test(v)} run={async (v) => { await cloud.useCode(v); toast(t('account.welcome')); }}
-          input={{ keyboardType: 'number-pad', autoComplete: 'one-time-code', textContentType: 'oneTimeCode', maxLength: 10 }}><Button kind="quiet" wide title={t('account.other')} onPress={() => store.setSetting('signingIn', '')} style={{ marginTop: 6 }} /></Ask>
+          input={{ keyboardType: 'number-pad', autoComplete: 'one-time-code', textContentType: 'oneTimeCode', maxLength: 10 }}><Again email={waiting} /><Button kind="quiet" wide title={t('account.other')} onPress={() => store.setSetting('signingIn', '')} style={{ marginTop: 6 }} /></Ask>
         : <Ask key="email" lead={t('account.lead')} label={t('account.email')} go={t('account.send')} bad="email" other="failed" valid={(v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)} run={cloud.sendCode} input={{ keyboardType: 'email-address', autoComplete: 'email', textContentType: 'emailAddress', autoCapitalize: 'none', autoCorrect: false }} />}
     </Page>
   );
@@ -46,6 +46,15 @@ function Ask({ lead, label, go, bad, other, valid, run, input, children }) {
     if (alive.current) setBusy(false);
   };
   return <><T color={C.soft} style={{ marginTop: 8 }}>{lead}</T><Field label={label} value={value} onChangeText={(v) => { setValue(v); setError(null); }} error={error} returnKeyType="done" onSubmitEditing={submit} {...input} /><Button kind="primary" wide title={go} busy={busy} onPress={submit} style={{ marginTop: 14 }} />{children}</>;
+}
+function Again({ email }) {
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    try { await cloud.sendCode(email); toast(t('account.sentAgain')); } catch (e) { toast(text(e, 'failed')); }
+    setBusy(false);
+  };
+  return <Button wide title={t('account.again')} busy={busy} onPress={go} style={{ marginTop: 14 }} />;
 }
 function SignedIn({ email }) {
   const router = useRouter();

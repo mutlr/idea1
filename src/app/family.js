@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Share, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter } from '../components/nav';
 import * as cloud from '../cloud.js';
 import * as store from '../store.js';
 import * as sync from '../sync.js';

@@ -26,6 +26,8 @@ export function parseIngredientLine(line) {
   s = s.replace(/^((?:juice|zest)(?: (?:and|&) (?:juice|zest))?) of\s+/i, (_, w) => { note = w.toLowerCase(); return ''; });
   s = s.replace(/^(pinch|ripaus)\s/i, '1 $1 ');
   s = s.replace(/^(\d+)\s*[x×]\s*\d+(?:[.,]\d+)?\s*(?:g|ml|oz)\.?\s+(cans?|tins?|packs?|packets?)\b/i, '$1 $2'); // "2 x 400 g tins" is 2 tins
+  s = s.replace(/^(\d+)\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*(kg|g|ml|dl|l|oz|lbs?)\b/i, (_, n, each, u) => `${Math.round(n * parseNumber(each) * 100) / 100} ${u}`); // "2 x 400 g tomatoes" is 800 g
+  s = s.replace(/^(\p{L}.*\p{L})\s*[x×]\s*(\d+)$/iu, '$1 $2'); // "eggs x 6"
   s = s.replace(/^(\d+) (?:and|&) (?=\d+\/\d|[¼½¾⅓⅔⅛])/i, '$1 ').replace(/^(?:an?|one) and an? half /i, '1 1/2 '); // "2 and 1/2 cups"
   const m = s.match(new RegExp(`^(?:about |approx\\.? |ca\\.? )?(${NUM})(?:\\s*(?:-|–|to)\\s*(${NUM}))?\\s*(?:x\\s+)?`, 'i'));
   if (m) {
@@ -36,7 +38,7 @@ export function parseIngredientLine(line) {
     s = s.replace(/^(a|an|one|half)\s+(a\s+|an\s+)?/i, '');
   }
   // The amount can come last, as on a shopping list or in a caption: "milk 1 l", "Chicken - 200 g".
-  const last = amount == null && s.match(new RegExp(`^(\\D*\\p{L}\\)?)\\s*[-–:]?\\s+(${NUM})\\s*(\\p{L}+)?\\.?$`, 'u'));
+  const last = amount == null && s.match(new RegExp(`^(\\D*\\p{L}\\)?)\\s*[-–:,]?\\s+(${NUM})\\s*(\\p{L}+)?\\.?$`, 'u'));
   if (last && parseNumber(last[2]) && (!last[3] || parseUnit(last[3]))) { amount = parseNumber(last[2]); s = `${last[3] ?? ''} ${last[1]}`.trim(); }
   const takeUnit = () => {
     s = s.replace(/^fl(?:uid|\.)?[ -]?(?:oz\.?|ounces?)\s/i, 'floz ');

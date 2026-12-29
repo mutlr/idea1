@@ -2,7 +2,7 @@
 import { Fragment, memo, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
-import { useRouter } from 'expo-router';
+import { useRouter } from './nav';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import paths from './icon-paths.js';
 import { recipeArt } from '../lib/art.js';

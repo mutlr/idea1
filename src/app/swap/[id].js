@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
+import { useRouter } from '../../components/nav';
 import * as cloud from '../../cloud.js';
 import * as store from '../../store.js';
 import { findRecipe } from '../../library.js';

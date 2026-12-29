@@ -332,3 +332,9 @@ test('videos: YouTube plays in the app, the others only get a link', async () =>
   for (const u of ['https://example.com/pie', '', undefined, 'https://www.tiktok.com/@a']) assert.equal(videoOf(u), null, String(u));
   assert.deepEqual([playerHeight(288), playerHeight(640), playerHeight(320, true)], [200, 360, 520]);
 });
+
+test('amounts the way people type them on a list', () => {
+  for (const [line, amount, unit, name] of [['2 x 400 g tomato', 800, 'g', 'tomato'], ['3 × 125 g mozzarella', 375, 'g', 'mozzarella'], ['2 x 1.5 l water', 3, 'l', 'water'], ['milk, 2 l', 2, 'l', 'milk'], ['eggs x 6', 6, 'pcs', 'eggs'], ['coffee x2', 2, 'pcs', 'coffee'], ['2x400g cans chopped tomatoes', 2, 'can', 'chopped tomatoes'], ['2 x eggs', 2, 'pcs', 'eggs']]) {
+    const r = parseIngredientLine(line); assert.deepEqual([r.amount, r.unit, r.name], [amount, unit, name], line);
+  }
+});

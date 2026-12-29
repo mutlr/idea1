@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { TextInput, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter } from '../../components/nav';
 import { matchesText } from '../../lib/search.js';
 import { CUISINES, DIETS, MEAL_TYPES } from '../../lib/recipe.js';
 import { t } from '../../i18n/index.js';

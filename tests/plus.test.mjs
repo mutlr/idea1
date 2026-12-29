@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { SAMPLES } from '../src/data/samples.js';
 import { UNITS } from '../src/lib/units.js';
 import { CUISINES, estimateNutrition, makeRecipe } from '../src/lib/recipe.js';
-import { balance, buildPlan, changeMeal, choices, dayAt, dayKey, dayTotals, planToList, removeMeal } from '../src/lib/plan.js';
+import { takeBack } from '../src/lib/shopping.js';
+import { balance, buildPlan, changeMeal, choices, dayAt, dayKey, dayTotals, planToList, removeMeal, unlisted } from '../src/lib/plan.js';
 import { applySwaps, recipeFromAi } from '../src/lib/ai-recipe.js';
 import { handle } from '../supabase/functions/ai-cook/handler.js';
 
@@ -31,7 +32,7 @@ test('portions, changes and unknown nutrition', () => {
   assert.equal(day[0].portions, 1); assert.ok(day[1].portions > 1); assert.equal(dayTotals(day, look).unknown, 1);
   assert.deepEqual(balance(day, look, { kcal: null, protein: null }).map((m) => m.portions), [1, 1]);
   const p = { ...buildPlan([], SAMPLES, REQUEST), listed: true }, id = p.days[0][2].id;
-  const c = changeMeal(p, 0, id, find('sample-dill-salmon'), find); assert.equal(c.days[0][2].recipeId, 'sample-dill-salmon'); assert.equal(c.listed, false); assert.equal(removeMeal(p, 0, id).days[0].length, 2);
+  const c = changeMeal(p, 0, id, find('sample-dill-salmon'), find); assert.equal(c.days[0][2].recipeId, 'sample-dill-salmon'); assert.equal(Object.keys(unlisted(p).more).length, 0); assert.ok(unlisted(c).more['sample-dill-salmon'] > 0); assert.equal(removeMeal(p, 0, id).days[0].length, 2);
 });
 test('the shopping list gets portions times people, once per food', () => {
   const plan = { people: 2, days: [[{ recipeId: 'sample-dill-salmon', portions: 1.5, title: 'S' }], [{ recipeId: 'sample-dill-salmon', portions: 0.5, title: 'S' }, { recipeId: 'gone', portions: 1, title: 'Gone' }]] };
@@ -91,4 +92,16 @@ test('server: odd AI answers are cleaned', async () => {
 test('server and app agree on units and cuisines', async () => {
   const s = server(read); await post(s, { task: 'read', text: 'x' }); const { properties } = s.calls.find((c) => c.contents).generationConfig.responseFormat.text.schema;
   assert.deepEqual(properties.ingredients.items.properties.unit.enum, Object.keys(UNITS)); assert.deepEqual(properties.cuisine.enum, CUISINES);
+});
+
+test('a changed plan puts only what changed on the list, and undo keeps what others did meanwhile', () => {
+  const p = buildPlan([], SAMPLES, REQUEST), first = planToList([], p, find), on = { ...p, listed: first.listed };
+  assert.deepEqual(planToList(first.list, on, find).list, first.list);
+  const c = changeMeal(on, 0, on.days[0][2].id, find('sample-dill-salmon'), find), second = planToList(first.list, c, find);
+  const ids = second.list.filter((i) => !first.list.includes(i)).flatMap((i) => i.recipes);
+  assert.ok(ids.includes('Oven salmon with dill potatoes')); assert.equal(unlisted({ ...c, listed: second.listed }).extra, true);
+  const milk = { id: 'm', name: 'milk', amount: 1, unit: 'l', checked: false, recipes: [] };
+  const ticked = second.list.map((i, n) => (n === 0 ? { ...i, checked: !i.checked } : i));
+  const back = takeBack([...ticked, milk], first.list, second.list);
+  assert.ok(back.includes(milk)); assert.equal(back[0].checked, true); assert.deepEqual(back.slice(1, -1), first.list.slice(1));
 });

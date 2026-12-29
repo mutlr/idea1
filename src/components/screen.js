@@ -1,7 +1,7 @@
 /** The frame of a screen, the bottom sheet and the short messages. */
 import { useEffect, useState } from 'react';
 import { Animated, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter } from './nav';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, H2, IconButton, PAD, T } from './ui';
 import { t } from '../i18n/index.js';

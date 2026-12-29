@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { SvgXml } from 'react-native-svg';
-import { useRouter } from 'expo-router';
+import { useRouter } from '../../components/nav';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { library } from '../../library.js';
 import { normalise } from '../../data/ingredients.js';

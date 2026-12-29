@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
+import { useRouter } from '../../components/nav';
 import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { CATEGORIES } from '../../data/ingredients.js';
 import { display } from '../../lib/units.js';

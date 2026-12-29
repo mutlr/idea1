@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter } from '../components/nav';
 import { ingredient, makeRecipe } from '../lib/recipe.js';
 import { readText } from '../draft.js';
 import { t } from '../i18n/index.js';

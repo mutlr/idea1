@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { useLocalSearchParams, usePreventRemove, useRouter } from 'expo-router';
+import { useLocalSearchParams, usePreventRemove } from 'expo-router';
+import { useRouter } from '../../components/nav';
 import { UNITS } from '../../lib/units.js';
 import { parseNumber } from '../../lib/parse.js';
 import { CATEGORIES, matchIngredient } from '../../data/ingredients.js';

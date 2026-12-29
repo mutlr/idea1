@@ -1,17 +1,18 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
-import { useRouter } from 'expo-router';
+import { useRouter } from '../components/nav';
 import * as cloud from '../cloud.js';
 import * as store from '../store.js';
 import { everyRecipe, findRecipe } from '../library.js';
 import { SAMPLES } from '../data/samples.js';
 import { recipeArt } from '../lib/art.js';
 import { DIETS } from '../lib/recipe.js';
-import { allowed, buildPlan, changeMeal, choices, dayAt, dayKey, dayTotals, PLAN_MEALS, planToList, removeMeal, setPortions } from '../lib/plan.js';
+import { takeBack } from '../lib/shopping.js';
+import { allowed, buildPlan, changeMeal, choices, dayAt, dayKey, dayTotals, PLAN_MEALS, planToList, removeMeal, setPortions, unlisted } from '../lib/plan.js';
 import { t } from '../i18n/index.js';
 import { date } from '../format.js';
-import { Button, C, Choices, ErrorText, Field, H1, H2, H3, Hint, IconButton, T } from '../components/ui';
+import { Button, C, Choices, ErrorText, Field, H1, H2, H3, Hint, IconButton, Notice, T } from '../components/ui';
 import { Page, Sheet, toast } from '../components/screen';
 import { PlusNotice, useAi } from '../components/plus';
 
@@ -51,7 +52,7 @@ function Setup({ old, onDone }) {
       <H1>{t('plan.title')}</H1><T color={C.soft} style={{ marginTop: 8 }}>{t('plan.lead')}</T>
       {old ? <Button small kind="quiet" icon="back" title={t('plan.keep')} onPress={onDone} style={{ alignSelf: 'flex-start', marginTop: 8, marginLeft: -15 }} /> : null}
       {!ai.open ? <><PlusNotice /><Example /></> : <>
-        <View style={{ flexDirection: 'row', gap: 12 }}>
+        <View style={{ flexDirection: 'row', gap: 12, alignItems: errors.kcal || errors.protein ? 'flex-start' : 'flex-end' }}>
           <Field label={t('plan.kcal')} value={f.kcal} onChangeText={put('kcal')} keyboardType="number-pad" placeholder="2000" maxLength={5} error={err('kcal')} style={{ flex: 1 }} />
           <Field label={t('plan.protein')} value={f.protein} onChangeText={put('protein')} keyboardType="number-pad" placeholder="120" maxLength={4} error={err('protein')} style={{ flex: 1 }} />
         </View>
@@ -99,28 +100,31 @@ function Example() {
 
 function Week({ plan, onNew }) {
   const router = useRouter(), [editing, setEditing] = useState(null);
-  const { kcal, protein } = plan.goal, totals = plan.days.map((d) => dayTotals(d, findRecipe));
+  const today = dayKey(new Date()), { kcal, protein } = plan.goal, totals = plan.days.map((d) => dayTotals(d, findRecipe));
   const fits = allowed(everyRecipe(), plan.diets).length, unknown = totals.reduce((n, d) => n + d.unknown, 0);
   // A recipe without nutrition values makes a day look short when it may not be.
   const misses = totals.some((d) => !d.unknown && ((kcal && Math.abs(d.kcal - kcal) > kcal * 0.15) || (protein && d.protein < protein * 0.85)));
   const undoable = (next, text) => { const before = store.plan(); store.setPlan(next); toast(text, { label: t('common.undo'), run: () => store.setPlan(before) }); };
+  // After the list is emptied, the week can go on it again.
+  const inList = store.shopping().length ? plan : { ...plan, listed: false }, { more, extra } = unlisted(inList), allListed = Boolean(inList.listed) && !Object.keys(more).length;
   const toList = () => {
-    const before = store.shopping(), { list, missing } = planToList(before, plan, findRecipe);
-    store.setShopping(list); store.setPlan({ ...plan, listed: true });
-    toast(missing.length ? t('plan.listedSome', { names: missing.join(', ') }) : t('plan.listedToast'), { label: t('common.undo'), run: () => { store.setShopping(before); store.setPlan({ ...store.plan(), listed: false }); } });
+    const before = store.shopping(), { list, missing, listed } = planToList(before, inList, findRecipe);
+    store.setShopping(list); store.setPlan({ ...plan, listed });
+    toast(missing.length ? t('plan.listedSome', { names: missing.join(', ') }) : t(extra ? 'plan.listedExtra' : 'plan.listedToast'), { label: t('common.undo'), run: () => { store.setShopping(takeBack(store.shopping(), before, list)); store.setPlan({ ...store.plan(), listed: inList.listed }); } });
   };
   const goal = [kcal && t('plan.goalKcal', { n: kcal }), protein && t('plan.goalProtein', { n: protein })].filter(Boolean).join(' · ');
   return (
-    <Page back="/" key="week" right={<Button small icon="edit" title={t('plan.new')} onPress={onNew} />} dock={plan.listed ? <Button wide icon="check" title={t('plan.listed')} onPress={() => router.navigate('/list')} style={dock} /> : <Button kind="primary" wide icon="list" title={t('plan.toList')} disabled={!plan.days.flat().length} onPress={toList} style={dock} />}>
+    <Page back="/" key="week" right={<Button small icon="edit" title={t('plan.new')} onPress={onNew} />} dock={allListed && plan.days.flat().length ? <Button wide icon="check" title={t('plan.listed')} onPress={() => router.navigate('/list')} style={dock} /> : <Button kind="primary" wide icon="list" title={t(inList.listed ? 'plan.toListMore' : 'plan.toList')} disabled={!plan.days.flat().length} onPress={toList} style={dock} />}>
       <H1>{t('plan.title')}</H1>
       <T color={C.soft} style={{ marginTop: 6 }}>{[t('plan.peopleN', { n: plan.people }), goal && t('plan.goal', { goal })].filter(Boolean).join(' · ')}</T>
       <Hint style={{ marginTop: 2 }}>{t('plan.each')}</Hint>
+      {dayKey(dayAt(plan.start, plan.days.length)) <= today ? <Notice><T size={16}>{t('plan.over')}</T><Button small title={t('plan.new')} onPress={onNew} style={{ marginTop: 10, alignSelf: 'flex-start' }} /></Notice> : null}
       {misses ? <Hint testID="off-goal">{t('plan.off')}</Hint> : null}
       {fits < 14 ? <Hint>{t('plan.few', { n: fits })}</Hint> : null}
       {unknown ? <Hint>{t('plan.unknown', { n: unknown })}</Hint> : null}
       {plan.days.map((meals, d) => (
         <View key={d} testID="day" style={{ marginTop: 26 }}>
-          <H2>{date(dayAt(plan.start, d), { weekday: 'long', day: 'numeric', month: 'long' })}</H2>
+          {dayKey(dayAt(plan.start, d)) === today ? <T size={15} weight={700} color={C.lingon}>{t('plan.today')}</T> : null}<H2>{date(dayAt(plan.start, d), { weekday: 'long', day: 'numeric', month: 'long' })}</H2>
           <T testID="day-total" size={15} weight={600} color={C.soft} style={{ marginTop: 2, marginBottom: 4 }}>{meals.length ? t('plan.dayTotal', totals[d]) : t('plan.noMeals')}</T>
           {meals.map((m) => {
             return (
@@ -133,7 +137,7 @@ function Week({ plan, onNew }) {
         </View>
       ))}
       <Hint style={{ marginTop: 22 }}>{t('plan.allergy')}</Hint>
-      {editing ? <MealSheet plan={plan} {...editing} onClose={() => setEditing(null)} onRemove={() => { setEditing(null); undoable(removeMeal(plan, editing.d, editing.id), t('plan.removed')); }} /> : null}
+      {editing ? <MealSheet plan={plan} {...editing} onClose={() => setEditing(null)} onRemove={() => { setEditing(null); undoable(removeMeal(plan, editing.d, editing.id), t(inList.listed ? 'plan.removedListed' : 'plan.removed')); }} /> : null}
     </Page>
   );
 }

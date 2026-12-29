@@ -1,6 +1,6 @@
 /** What the Plus screens share: who may use the AI, asking it, and what to say when that isn't possible. */
 import { useEffect, useRef, useState } from 'react';
-import { useRouter } from 'expo-router';
+import { useRouter } from './nav';
 import * as cloud from '../cloud.js';
 import { readTextWithAi } from '../draft.js';
 import { t } from '../i18n/index.js';

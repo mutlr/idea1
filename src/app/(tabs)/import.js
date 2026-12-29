@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { useRouter } from 'expo-router';
+import { useRouter } from '../../components/nav';
 import { checkLink, importFromLink } from '../../importer.js';
 import { joinWrapped } from '../../lib/text-lines.js';
 import { readImage } from '../../text-reader';

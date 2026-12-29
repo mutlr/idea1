@@ -56,7 +56,7 @@ export async function useCode(code) {
 }
 /** The email's link comes back with the sign-in after the #. Returns null if the address holds none. */
 export async function takeSignInLink(url) {
-  const p = new Map((url?.split('#')[1] ?? '').split('&').map((x) => x.split('=').map((v) => decodeURIComponent(v.replace(/\+/g, ' ')))));
+  const p = new URLSearchParams(url?.split('#')[1] ?? '');
   if (!p.has('access_token') && !p.has('error_code')) return null;
   const asked = store.settings().signingIn;
   if (!p.has('access_token') || !asked) return false;

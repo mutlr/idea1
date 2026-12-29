@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter } from './nav';
 import * as sync from '../sync.js';
 import { t } from '../i18n/index.js';
 import { date } from '../format.js';

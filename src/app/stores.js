@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter } from '../components/nav';
 import * as cloud from '../cloud.js';
 import * as store from '../store.js';
 import { compareStores, storeName } from '../lib/prices.js';
@@ -38,7 +38,7 @@ export default function Stores() {
             <H2>{best(c)}</H2><T style={{ marginTop: 4 }}>{t('stores.for', { total: euros(c.ranked[0].total), n: c.common })}</T>
             {c.saving >= 0.005 ? <T weight={700} color={C.lingon} style={{ marginTop: 4 }}>{t('stores.saves', { saving: euros(c.saving), store: storeName(c.ranked[1]) })}</T> : null}
           </View> : <Notice>{t('stores.need')}</Notice>}
-          {c.split ? <View testID="split" style={{ marginTop: 20 }}><H2>{t('stores.split')}</H2><T style={{ marginTop: 3 }}>{t('stores.splitHint', { saves: euros(c.split.saves), stores: c.split.stores.map(storeName).join(', ') })}</T></View> : null}
+          {c.split && c.split.saves >= 1 ? <View testID="split" style={{ marginTop: 20 }}><H2>{t('stores.split')}</H2><T style={{ marginTop: 3 }}>{t('stores.splitHint', { saves: euros(c.split.saves), stores: c.split.stores.map(storeName).join(', ') })}</T></View> : null}
           {c.ranked.length ? <View style={{ marginTop: 24 }}><H2>{t('stores.all')}</H2>{c.ranked.map((s, i) => row(s, i, true))}<Hint>{t('stores.hint')}</Hint></View> : null}
           {c.few.length ? <View style={{ marginTop: 24 }}><H2>{t('stores.few')}</H2><Hint style={{ marginTop: 3 }}>{t('stores.fewHint')}</Hint>{c.few.map((s, i) => row(s, i, false))}</View> : null}
           {missing.length ? <View style={{ marginTop: 26 }}><H2>{t('stores.add')}</H2>{missing.map((i) => {

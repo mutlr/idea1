@@ -1,5 +1,5 @@
 import { Pressable, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter } from '../components/nav';
 import * as store from '../store.js';
 import { t } from '../i18n/index.js';
 import { C, H1, Hint, Icon, Notice, T } from '../components/ui';

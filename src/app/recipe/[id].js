@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Linking, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SvgXml } from 'react-native-svg';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
+import { useRouter } from '../../components/nav';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { recipeArt } from '../../lib/art.js';
 import { display } from '../../lib/units.js';
 import { recipeCost } from '../../lib/prices.js';
-import { addRecipe } from '../../lib/shopping.js';
+import { addRecipe, takeBack } from '../../lib/shopping.js';
 import { safeUrl } from '../../lib/recipe.js';
 import { library } from '../../library.js';
 import { ingredientNames, t } from '../../i18n/index.js';
@@ -43,10 +44,10 @@ export default function Recipe() {
   };
   const open = () => Linking.openURL(url).catch(() => toast(t('cloud.err.failed')));
   const add = () => {
-    const before = store.shopping();
-    store.setShopping(addRecipe(before, r, servings));
+    const before = store.shopping(), after = addRecipe(before, r, servings);
+    store.setShopping(after);
     setAdded(servings);
-    toast(t('recipe.addedToast', { n: t('recipe.servings', { n: servings }) }), { label: t('common.undo'), run: () => { store.setShopping(before); setAdded(null); } });
+    toast(t('recipe.addedToast', { n: t('recipe.servings', { n: servings }) }), { label: t('common.undo'), run: () => { store.setShopping(takeBack(store.shopping(), before, after)); setAdded(null); } });
   };
   const publish = async () => {
     setBusy(true);

@@ -3,7 +3,7 @@
     "name": "Munchlore",
     "slug": "munchlore",
     "scheme": "munchlore",
-    "version": "2.4.0",
+    "version": "2.5.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -11,7 +11,7 @@
     "ios": { "supportsTablet": true, "bundleIdentifier": "com.munchlore.app" },
     "android": {
       "package": "com.munchlore.app",
-      "versionCode": 5,
+      "versionCode": 6,
       "adaptiveIcon": { "backgroundColor": "#F3B43F", "foregroundImage": "./assets/icon-foreground.png", "monochromeImage": "./assets/icon-monochrome.png" },
       "blockedPermissions": ["android.permission.CAMERA", "android.permission.RECORD_AUDIO", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.SYSTEM_ALERT_WINDOW"]
     },
