@@ -76,6 +76,13 @@ The phone always has everything. `src/sync.js` sends what changed and fetches th
 - **Plus:** only the person who starts a shared list needs it. Up to 6 people. If Plus ends, a backup can still be read but not written, and sharing pauses.
 - **Not synced:** units and an unfinished recipe.
 
+## Where recipes come from
+
+- **Real recipes in the app:** `src/data/open-recipes.js`, adapted from recipes by the US National Heart, Lung, and Blood Institute (NIH). It says most of its site is public domain, but asks not to be shown as endorsing a product. So: always a source link, never its logo or photos, and steps in our own words. `tests/open-recipes.test.mjs` compares our nutrition with the published figures to catch wrong amounts.
+- **Samples:** `src/data/samples.js`, by fictional creators and marked "Sample".
+- **Creators:** the next section. Their recipes are on the server and come first in Discover.
+- **Not allowed:** copying from recipe sites or recipe APIs. Spoonacular and Edamam forbid keeping their recipes.
+
 ## Creators and videos
 
 Creators send in their own recipes at `/creator`, and an editor checks them at `/review`. Tables and rules: `supabase/migrations/20261229000000_creators.sql`. Nothing is scraped, and no video or picture is copied.

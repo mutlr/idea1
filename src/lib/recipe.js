@@ -59,7 +59,7 @@ export function makeRecipe(r = {}) {
     id: r.id ?? uid(),
     title: r.title ?? '',
     creator: { name: '', handle: '', ...r.creator },
-    // type: sample | import | caption | manual. demo marks simulated content.
+    // type: sample | open | creator | import | caption | manual. demo marks simulated content.
     source: { type: 'manual', platform: '', url: '', demo: false, ...r.source },
     colour: r.colour ?? null,
     cuisine: r.cuisine ?? 'other',
@@ -75,5 +75,7 @@ export function makeRecipe(r = {}) {
   };
 }
 
+/** Recipes that come with the app. A saved one is a bookmark, not the user's own recipe. */
+export const isBuiltIn = (r) => ['sample', 'open'].includes(r.source.type);
 export const isUnit = (u) => Object.prototype.hasOwnProperty.call(UNITS, u);
 export const safeUrl = (u) => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } };

@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import * as cloud from '../cloud.js';
 import * as store from '../store.js';
+import { isBuiltIn } from '../lib/recipe.js';
 import { videoOf } from '../lib/video.js';
 import { t } from '../i18n/index.js';
 import { date } from '../format.js';
@@ -46,7 +47,7 @@ function Form({ permission, onSent }) {
   const router = useRouter(), [picked, setPicked] = useState(null), [video, setVideo] = useState(''), [account, setAccount] = useState(''), [agreed, setAgreed] = useState(false), [errors, setErrors] = useState({}), [busy, setBusy] = useState(false);
   const [, redraw] = useState(0);
   useFocusEffect(useCallback(() => redraw((n) => n + 1), [])); // back from writing a recipe
-  const mine = store.savedRecipes().filter((r) => !r.id.startsWith('lib-') && r.source.type !== 'sample').sort((a, b) => (b.savedAt ?? '').localeCompare(a.savedAt ?? ''));
+  const mine = store.savedRecipes().filter((r) => !r.id.startsWith('lib-') && !isBuiltIn(r)).sort((a, b) => (b.savedAt ?? '').localeCompare(a.savedAt ?? ''));
   const recipe = mine.find((r) => r.id === picked);
   const clear = (k) => setErrors((e) => ({ ...e, [k]: null, send: null }));
   const choose = (id) => {
