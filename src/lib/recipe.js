@@ -47,7 +47,8 @@ export function suggestDiets(ingredients) {
   }
   const no = (...h) => h.every((x) => !has.has(x));
   return DIETS.filter((d) => ({
-    vegetarian: no('meat', 'fish'), vegan: no('meat', 'fish', 'dairy', 'egg', 'honey'), pescatarian: no('meat'),
+    // Parmesan, pesto and many blue cheeses are made with calf rennet.
+    vegetarian: no('meat', 'fish', 'rennet'), vegan: no('meat', 'fish', 'dairy', 'egg', 'honey'), pescatarian: no('meat', 'rennet'),
     'gluten-free': no('gluten'), 'lactose-free': no('lactose'), 'dairy-free': no('dairy'),
   })[d]);
 }
@@ -59,7 +60,7 @@ export function makeRecipe(r = {}) {
     id: r.id ?? uid(),
     title: r.title ?? '',
     creator: { name: '', handle: '', ...r.creator },
-    // type: sample | import | caption | manual. demo marks simulated content.
+    // type: sample | open | creator | import | caption | manual. demo marks simulated content.
     source: { type: 'manual', platform: '', url: '', demo: false, ...r.source },
     colour: r.colour ?? null,
     cuisine: r.cuisine ?? 'other',
@@ -75,5 +76,7 @@ export function makeRecipe(r = {}) {
   };
 }
 
+/** Recipes that come with the app. A saved one is a bookmark, not the user's own recipe. */
+export const isBuiltIn = (r) => ['sample', 'open'].includes(r.source.type);
 export const isUnit = (u) => Object.prototype.hasOwnProperty.call(UNITS, u);
 export const safeUrl = (u) => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } };

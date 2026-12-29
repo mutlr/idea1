@@ -4,6 +4,7 @@
  * Not covered here, because a browser can't: reading pictures, sharing from other apps, and encrypted storage.
  */
 import { SAMPLES } from '../src/data/samples.js';
+import { OPEN_RECIPES } from '../src/data/open-recipes.js';
 import { emptyFilters, searchRecipes } from '../src/lib/search.js';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -114,7 +115,7 @@ const step = async (name, fn) => {
   } catch (e) { failed++; console.log(`FAIL ${name}\n     ${String(e.message).split('\n').slice(0, 9).join('\n     ')}`); await shot(`fail-${failed}`).catch(() => {}); }
 };
 
-const ALL = SAMPLES.length, howMany = (f, q = '') => searchRecipes(SAMPLES, q, { ...emptyFilters(), ...f }).results.length;
+const EVERY = [...OPEN_RECIPES, ...SAMPLES], ALL = EVERY.length, howMany = (f, q = '') => searchRecipes(EVERY, q, { ...emptyFilters(), ...f }).results.length;
 await step('Discover: cards, typed search, chips', async () => {
   await go(); await count(ALL); const c = await id('card').first().innerText(); assert.match(c, /g protein/); assert.match(c, /kcal · \d+ min/); await shot('discover');
   const search = field('Search recipes');
@@ -253,6 +254,10 @@ await step('Videos: YouTube plays in the app after a tap, TikTok and Instagram o
   await go('/recipe/lib-v4'); await btn('Play video').tap(); size = await frame.boundingBox(); assert.ok(size.height > size.width, 'a Short is tall');
   for (const [r, name, url] of [['v2', 'TikTok', 'https://www.tiktok.com/@testcook/video/7'], ['v3', 'Instagram', 'https://www.instagram.com/reel/abc/']]) { await go(`/recipe/lib-${r}`); await btn(`Watch on ${name}`).tap(); await page.waitForTimeout(400); assert.ok(opened.includes(url)); assert.equal(await frame.count(), 0); assert.equal(await btn('Play video').count(), 0); if (r === 'v2') await shot('watch-on-tiktok'); }
   db.library = before; await page.setViewportSize({ width: 390, height: 844 });
+});
+await step('Real recipes: source, note and a bookmark, not an own copy', async () => {
+  await go('/recipe/open-cod-leek-braise'); await h('Braised cod with leeks'); await btn('Open original').waitFor(); await says('doesn’t endorse Munchlore'); assert.equal(await page.locator(':visible').getByText('Sample', { exact: true }).filter({ visible: true }).count(), 0); await shot('real-recipe');
+  await btn('Save').tap(); await btn('Saved').waitFor(); assert.equal(await btn('Edit').count(), 0); await btn('Saved').tap(); await btn('Save').waitFor(); await btn('Open original').tap(); await page.waitForTimeout(400); assert.ok(opened.some((u) => u.includes('nhlbi.nih.gov') && u.endsWith('/braised-cod-leeks')));
 });
 if (problems.length) { failed++; console.log('Page errors:', [...new Set(problems)].map((x) => x.slice(0, 300))); }
 await browser.close(); server.close();

@@ -338,3 +338,8 @@ test('amounts the way people type them on a list', () => {
     const r = parseIngredientLine(line); assert.deepEqual([r.amount, r.unit, r.name], [amount, unit, name], line);
   }
 });
+
+test('real parmesan is not vegetarian', () => {
+  assert.ok(!suggestDiets([ingredient({ name: 'pasta' }), ingredient({ name: 'parmesan' })]).includes('vegetarian'));
+  assert.ok(suggestDiets([ingredient({ name: 'pasta' }), ingredient({ name: 'feta' })]).includes('vegetarian'));
+});

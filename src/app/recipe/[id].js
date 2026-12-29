@@ -8,13 +8,13 @@ import { recipeArt } from '../../lib/art.js';
 import { display } from '../../lib/units.js';
 import { recipeCost } from '../../lib/prices.js';
 import { addRecipe, takeBack } from '../../lib/shopping.js';
-import { safeUrl } from '../../lib/recipe.js';
+import { isBuiltIn, safeUrl } from '../../lib/recipe.js';
 import { library } from '../../library.js';
 import { ingredientNames, t } from '../../i18n/index.js';
 import { euros, quantity } from '../../format.js';
 import * as store from '../../store.js';
 import * as cloud from '../../cloud.js';
-import { Button, C, Empty, H1, H2, IconButton, PAD, RecipeBadge, Segment, T } from '../../components/ui';
+import { Button, C, Empty, H1, H2, Hint, IconButton, PAD, RecipeBadge, Segment, T } from '../../components/ui';
 import { BackButton, Page, toast } from '../../components/screen';
 import { Steps } from '../../components/steps';
 import { Video } from '../../components/video';
@@ -32,7 +32,7 @@ export default function Recipe() {
   if (!r) return <Page back=""><Empty title={t('recipe.missing')} hint={t('recipe.missingHint')}><Button title={t('recipe.toDiscover')} onPress={() => router.replace('/')} /></Empty></Page>;
 
   const n = r.nutrition, url = safeUrl(r.source.url), video = videoOf(url), { system } = store.settings();
-  const own = Boolean(saved) && r.source.type !== 'sample';
+  const own = Boolean(saved) && !isBuiltIn(r);
   // The user's only copy is deleted from Edit, on purpose. A tap on "Saved" must not do it.
   const onlyCopy = own && !found;
   const price = recipeCost(store.prices(), r);
@@ -101,6 +101,7 @@ export default function Recipe() {
 
       <H2 style={{ marginTop: 32, marginBottom: 4 }}>{t('recipe.steps')}</H2>
       <Steps steps={r.steps} system={system} />
+      {r.source.type === 'open' ? <Hint>{t('open.note')}</Hint> : null}
     </Page>
   );
 }
