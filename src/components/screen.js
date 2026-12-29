@@ -12,16 +12,24 @@ export function BackButton({ to = '/', style }) {
   const router = useRouter();
   return <IconButton icon="back" label={t('common.back')} onPress={() => (router.canGoBack() ? router.back() : router.replace(to))} style={style} />;
 }
-/** A scrolling page. `dock` stays at the bottom, above the keyboard. Long lists go in `rows`, [{ key, node }]: only those near the screen are drawn. */
-export function Page({ children, back, right, dock, tab, scrollRef, rows }) {
-  const inset = useSafeAreaInsets();
+/** Keeps scrolled content from showing behind the clock and the camera. Goes after the content, inside a view that fills the screen. */
+export function BehindClock() {
+  const { top } = useSafeAreaInsets();
+  return <View testID="behind-clock" pointerEvents="none" style={[x.clock, { height: top }]} />;
+}
+/** A scrolling page. `dock` stays at the bottom, above the keyboard. Long lists go in `rows`, [{ key, node }]: only those near the screen are drawn.
+ * `picture` is the height of a picture that starts behind the clock; the clock gets its own background once that has scrolled away. */
+export function Page({ children, back, right, dock, tab, scrollRef, rows, picture = 0 }) {
+  const inset = useSafeAreaInsets(), [past, setPast] = useState(false);
+  const onScroll = picture ? (e) => setPast(e.nativeEvent.contentOffset.y > picture - inset.top) : undefined;
   const content = [x.page, { paddingTop: inset.top + PAD, paddingBottom: (tab || dock ? 0 : inset.bottom) + 32 }];
   return (
     <KeyboardAvoidingView behavior={avoid} style={{ flex: 1, backgroundColor: C.enamel }}>
-      {rows ? <FlatList data={rows} renderItem={({ item }) => item.node} ListHeaderComponent={<View>{children}</View>} initialNumToRender={6} windowSize={7} keyboardShouldPersistTaps="handled" contentContainerStyle={content} /> : <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" contentContainerStyle={content}>
+      {rows ? <FlatList data={rows} renderItem={({ item }) => item.node} ListHeaderComponent={<View>{children}</View>} initialNumToRender={6} windowSize={7} keyboardShouldPersistTaps="handled" contentContainerStyle={content} /> : <ScrollView ref={scrollRef} onScroll={onScroll} scrollEventThrottle={16} keyboardShouldPersistTaps="handled" contentContainerStyle={content}>
         {back !== undefined ? <View style={x.top}><BackButton to={back || '/'} style={{ marginLeft: -10 }} />{right}</View> : null}
         {children}
       </ScrollView>}
+      {picture && !past ? null : <BehindClock />}
       {dock ? <View style={[x.dock, { paddingBottom: inset.bottom + 12 }]}>{dock}</View> : null}
     </KeyboardAvoidingView>
   );
@@ -71,6 +79,7 @@ export function Toasts() {
 const x = StyleSheet.create({
   page: { width: '100%', maxWidth: 640, alignSelf: 'center', paddingHorizontal: PAD },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, marginBottom: 14 },
+  clock: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: C.enamel },
   dock: { paddingTop: 12, paddingHorizontal: PAD, backgroundColor: C.enamel, borderTopWidth: 1, borderTopColor: C.line },
   sheet: { flexShrink: 1, width: '100%', maxWidth: 640, alignSelf: 'center', borderTopLeftRadius: 20, borderTopRightRadius: 20, backgroundColor: C.enamel, overflow: 'hidden' },
   sheetHead: { flexDirection: 'row', alignItems: 'center', paddingLeft: PAD, paddingRight: 8, paddingTop: 10, paddingBottom: 6 },

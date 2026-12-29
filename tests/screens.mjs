@@ -240,6 +240,13 @@ await step('Plus: ingredient swaps make a new recipe', async () => {
   // The AI misses the quark, so the app must not call the result lactose-free.
   ai.answer = () => ({ swaps: [{ n: 1, name: 'oat drink', food: 'oat drink', amount: 2, unit: 'tbsp', note: '', reason: 'No lactose' }], steps: [] }); await go('/swap/sample-bilberry-quark'); await find('Lactose-free'); await says('instead of'); assert.equal(await page.getByText('No lactose found').count(), 0); await shot('swap-lactose'); await btn('Save as a new recipe').tap(); await h('(changed)');
 });
+await step('Scrolled content stays out from behind the clock', async () => {
+  const cdp = await ctx.newCDPSession(page), clock = (y) => page.evaluate((to) => { const all = [...document.querySelectorAll('div')].filter((e) => e.checkVisibility() && getComputedStyle(e).overflowY === 'auto' && e.scrollHeight > e.clientHeight + 40); for (const e of all) e.scrollTop = to; return new Promise((f) => { setTimeout(() => f(Boolean([...document.querySelectorAll('[data-testid=behind-clock]')].find((e) => e.checkVisibility() && e.offsetHeight === 59))), 250); }); }, y);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59, topMax: 59 } });
+  for (const p of ['/', '/import', '/mine', '/list', '/plan', '/add']) { await go(p); assert.equal(await clock(300), true, p); }
+  await go('/recipe/sample-dill-salmon'); assert.equal(await clock(0), false, 'the picture reaches the top edge'); assert.equal(await clock(500), true);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: {} });
+});
 await step('Controls are big enough and fit on small phones', async () => {
   for (const w of [320, 360]) { await page.setViewportSize({ width: w, height: 700 }); for (const p of ['/', '/import', '/mine', '/add', '/ai', '/account', '/list', '/family', '/stores', '/recipe/sample-dill-salmon', '/plus', '/plan', '/swap/sample-dill-salmon']) {
     await go(p); await page.waitForTimeout(150); const bad = await page.evaluate(() => [...document.querySelectorAll('[role=button],[role=link],[role=checkbox],a,input,textarea')].filter((e) => e.offsetParent).map((e) => [e.getBoundingClientRect(), e.outerHTML.slice(0, 90)]).filter(([r]) => r.width && (r.height < 40 || r.width < 40)).map((x) => x[1])); assert.deepEqual(bad, [], p);

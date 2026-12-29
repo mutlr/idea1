@@ -57,7 +57,7 @@ export default function Recipe() {
   const fact = (key, v, unit) => <View key={key}><T size={14} color={C.soft}>{t(`recipe.${key}`)}</T><T testID={`fact-${key}`} size={24} weight={700} lines={1.15} color={key === 'protein' ? C.lingon : C.ink}>{v ?? '–'}{v != null && unit ? <T size={14} weight={500}> {unit}</T> : null}</T></View>;
   const height = Math.min(width * 0.76, 360);
   return (
-    <Page dock={added === servings ? <Button wide icon="check" title={t('recipe.viewList')} onPress={() => router.navigate('/list')} style={x.dockBtn} />
+    <Page picture={height} dock={added === servings ? <Button wide icon="check" title={t('recipe.viewList')} onPress={() => router.navigate('/list')} style={x.dockBtn} />
       : <Button kind="primary" wide icon="list" title={t('recipe.add')} disabled={!r.ingredients.length} onPress={add} style={x.dockBtn} />}>
       <View style={{ height, marginHorizontal: -PAD, marginTop: -(inset.top + PAD), overflow: 'hidden' }}>
         <SvgXml xml={recipeArt(r)} width="100%" height="100%" preserveAspectRatio="xMidYMid slice" />

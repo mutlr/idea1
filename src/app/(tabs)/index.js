@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { useRouter } from '../../components/nav';
+import { BehindClock } from '../../components/screen';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { library } from '../../library.js';
 import { normalise } from '../../data/ingredients.js';
@@ -98,6 +99,7 @@ export default function Discover() {
         contentContainerStyle={{ width: '100%', maxWidth: 640, alignSelf: 'center', paddingTop: inset.top + PAD, paddingHorizontal: PAD - 7, paddingBottom: 24 }}
         ListEmptyComponent={<Empty title={t('discover.none')} hint={t('discover.noneHint')}><Button title={t('discover.reset')} onPress={reset} /></Empty>}
         ListFooterComponent={results.some((r) => r.source.type === 'sample') ? <Hint style={{ paddingHorizontal: 7 }}>{t('discover.sampleNote')}</Hint> : null} />
+      <BehindClock />
       {filtering ? <FilterSheet filters={filters} count={(f) => searchRecipes(all, query, f, sort).results.length} library={all} onClose={() => setFiltering(false)} onDone={(f) => { setFilters(f); setFiltering(false); }} /> : null}
     </View>
   );
