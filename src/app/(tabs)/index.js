@@ -58,7 +58,7 @@ export default function Discover() {
   };
   const head = (
     <View style={{ paddingHorizontal: 7 }}>
-      <View style={x.brand}><Logo /><T size={21} weight={700} color={C.navy} style={{ flex: 1 }}>{t('app.name')}</T><IconButton icon="user" label={t('account.title')} onPress={() => router.push('/account')} style={{ marginRight: -10 }} /></View>
+      <View style={x.brand}><Logo /><IconButton icon="user" label={t('account.title')} onPress={() => router.push('/account')} style={{ marginRight: -10 }} /></View>
       <H1>{t('discover.title')}</H1>
       <View style={{ marginTop: 16 }}>
         <TextInput value={query} onChangeText={setQuery} accessibilityLabel={t('discover.search')} placeholder={t('discover.placeholder')} placeholderTextColor={C.hint} selectionColor={C.navy} returnKeyType="search" autoCorrect={false} style={[x.search, font(400, 17, 1.3)]} />
@@ -103,7 +103,7 @@ export default function Discover() {
   );
 }
 const x = StyleSheet.create({
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, marginBottom: 14 },
+  brand: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, marginBottom: 14 },
   search: { minHeight: 54, paddingLeft: 18, paddingRight: 52, borderWidth: 2, borderColor: C.navy, borderRadius: 27, backgroundColor: C.white, color: C.ink },
   searchIcon: { position: 'absolute', right: 5, top: 5 },
   tools: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12, marginBottom: 4 },
